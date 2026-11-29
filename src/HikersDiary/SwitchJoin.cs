@@ -56,7 +56,7 @@ internal static class SwitchJoin
         {
             string title = EOSPrivateLobbyManager.Instance?.GetJoinedLobbyInfo()?.worldName;
             Plugin.Logger.LogInfo($"Diary: switch joined {_target.Code} ('{title}') {Time.time - _at:0.0} s after the join call.");
-            SaveSwitch.KeepPassword(_target.Code, string.IsNullOrEmpty(title) ? _target.Title : title, _password);
+            SaveSwitch.KeepPassword(string.IsNullOrEmpty(title) ? _target.Title : title, _password);
             _target = null;
             return;
         }

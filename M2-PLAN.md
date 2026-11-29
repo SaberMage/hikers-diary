@@ -338,9 +338,11 @@ These items are not in the scope: the join at start, the session history walk an
            finds no lobby and there is no local copy (or the command has a password), the switch
            stops at the end of the fade-out. The cover goes away, the player wakes and stands.
          - The password is the password of the command. If the command has no password, the mod
-           uses the most recent password of the session ID or of the title (Core `PasswordBook`,
-           file `passwords.json` in the diary folder, unit tests). When a join is successful, the
-           mod writes the password for the title and for the session ID.
+           uses the most recent password of the title (Core `PasswordBook`, file `passwords.json`
+           in the diary folder, unit tests). When a join is successful, the mod writes the password
+           for the title. A session ID changes each time a session starts, so the mod keeps no
+           password for a session ID. For a join by session ID, the title comes from the lobby
+           search (`WORLD_NAME`).
          - The join. After the disconnection, the T2 steps start again in the switch mode. The host
            step calls `NetworkMinder.SetServerPassword` and `JoinMenu.ConnectTo(code)`, and it
            moves the `MainMenu` canvas to `DontDestroyOnLoad`. When `PasswordMenu` shows, the mod

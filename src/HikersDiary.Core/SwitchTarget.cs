@@ -42,37 +42,27 @@ public sealed record SwitchTarget(TargetKind Kind, int Index = -1, string Code =
     }
 }
 
-/// <summary>The most recent password of each session ID and each session title (#14, T3d). One file for all saves.</summary>
+/// <summary>The most recent password of each session title (#14, T3d). One file for all saves.
+/// Session IDs change each time a session starts, so the book keeps no password for an ID.</summary>
 public sealed class PasswordBook
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public Dictionary<string, string> Passwords { get; init; } = new();
 
-    private static string CodeKey(string code) => "code:" + code.Trim().ToUpperInvariant();
-    private static string TitleKey(string title) => "title:" + title.Trim().ToLowerInvariant();
+    private static string Key(string title) => title.Trim().ToLowerInvariant();
 
-    /// <summary>The password of the session ID, else of the title, else empty.</summary>
+    /// <summary>The password of the title, else empty.</summary>
     // [impl->REQ-FRIEND-JOIN]
-    public string Get(string? code, string? title)
-    {
-        if (!string.IsNullOrWhiteSpace(code) && Passwords.TryGetValue(CodeKey(code), out string? p)) return p;
-        if (!string.IsNullOrWhiteSpace(title) && Passwords.TryGetValue(TitleKey(title), out p)) return p;
-        return "";
-    }
+    public string Get(string? title) =>
+        !string.IsNullOrWhiteSpace(title) && Passwords.TryGetValue(Key(title), out string? p) ? p : "";
 
-    /// <summary>Keeps the password for the session ID and the title. Returns false if nothing changed.</summary>
+    /// <summary>Keeps the password for the title. Returns false if nothing changed.</summary>
     // [impl->REQ-FRIEND-JOIN]
-    public bool Set(string? code, string? title, string password)
+    public bool Set(string? title, string password)
     {
-        bool changed = false;
-        if (!string.IsNullOrWhiteSpace(code)) changed |= Put(CodeKey(code), password);
-        if (!string.IsNullOrWhiteSpace(title)) changed |= Put(TitleKey(title), password);
-        return changed;
-    }
-
-    private bool Put(string key, string password)
-    {
+        if (string.IsNullOrWhiteSpace(title)) return false;
+        string key = Key(title);
         if (Passwords.TryGetValue(key, out string? old) && old == password) return false;
         Passwords[key] = password;
         return true;

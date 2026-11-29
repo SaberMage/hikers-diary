@@ -56,15 +56,15 @@ public class SwitchTargetTests
         try
         {
             var book = PasswordBook.Read(path);
-            Assert.Equal("", book.Get("ABC123", "Ridge"));
-            Assert.True(book.Set("abc123", "Ridge", "pw1"));
-            Assert.False(book.Set("ABC123", " ridge", "pw1"));
-            Assert.True(book.Set("XYZ789", "Ridge", "pw2"));
+            Assert.Equal("", book.Get("Ridge"));
+            Assert.True(book.Set("Ridge", "pw1"));
+            Assert.False(book.Set(" ridge", "pw1"));
+            Assert.False(book.Set("", "pw1")); // no title: nothing to keep
+            Assert.True(book.Set("Ridge", "pw2"));
             book.Write(path);
             book = PasswordBook.Read(path);
-            Assert.Equal("pw1", book.Get("abc123", "Ridge")); // the session ID comes first
-            Assert.Equal("pw2", book.Get("NEW000", "RIDGE")); // then the title
-            Assert.Equal("pw2", book.Get(null, "Ridge"));
+            Assert.Equal("pw2", book.Get("RIDGE"));
+            Assert.Equal("", book.Get(null));
             File.WriteAllText(path, "{ broken");
             Assert.Empty(PasswordBook.Read(path).Passwords); // no backup yet: an empty book
         }

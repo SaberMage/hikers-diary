@@ -52,9 +52,9 @@ internal static class SaveSwitch
     }
 
     // [impl->REQ-FRIEND-JOIN]
-    internal static void KeepPassword(string code, string title, string password)
+    internal static void KeepPassword(string title, string password)
     {
-        if (!_passwords.Set(code, title, password)) return;
+        if (!_passwords.Set(title, password)) return;
         try { _passwords.Write(_passwordPath); }
         catch (System.Exception e) { Plugin.Logger.LogWarning($"Diary: cannot write the passwords: {e.Message}"); }
     }
@@ -181,7 +181,7 @@ internal static class SaveSwitch
             bool typed = cmd.Password.Length > 0;
             if (_found == true)
             {
-                string pw = typed ? cmd.Password : _passwords.Get(join.Code, join.Title);
+                string pw = typed ? cmd.Password : _passwords.Get(join.Title);
                 host = () => SwitchJoin.Start(join, pw, () => { if (typed || !HostCopy(join.Title)) HostLatestOrMenus(); });
             }
             else if (!typed && HasCopy(join.Title))
