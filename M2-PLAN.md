@@ -380,6 +380,40 @@ These items are not in the scope: the join at start, the session history walk an
            fade-out (1 s later: sit false, sleep false, timeout 30 s).
          - Not tested: the local copy after a failed join. The operator must examine the view of
            the join (the cover stays black until the session starts).
+   5. **T3e — acceptance changes (2026-11-29).** The operator did the acceptance test of #14 on a
+      flat screen. These are the changes from it:
+      <!-- [doc->REQ-SAVE-SWITCH] -->
+      - The switch screen (`SwitchScreen`). A switch does not show the welcome screen. It shows a
+        black cover above all canvases of the game, with two lines in the font `Cooper Light SDF`:
+        `"<current title>" sleeps.` and `"<new title>" is next~`. If a join fails, the second line
+        gives the save that loads instead. The welcome canvas (with its `LoadingMenu`, which showed
+        "Loading..." in black during the fade-in) is transparent during a switch.
+      - The sound. While the cover becomes black, the game sound (the Environment and SFX buses)
+        decreases and the title menu music (`MenuMusicPlayer.Loopable`) increases. The music
+        plays while the target loads. In the fade-in, the music decreases and the game sound
+        increases. The game unloads its menus when a world loads, thus the mod keeps the clip of
+        the music in its own `AudioSource` on the bus of the menu music.
+      - The fade-in at the end of a switch is 2.5 s. The fade-in of the game start stays 5 s.
+      - The sleep timeout while the player sits with a command is 0.1 s: the drowsy view starts
+        at once. The `SleepSeconds` setting is removed.
+      - After the first disconnection of a launch, the game shows the title menu, not the
+        welcome screen. The switch waited for the welcome screen and stopped there (the operator
+        saw a black screen with no sound). Now the switch also continues from the title menu.
+      - If a join fails, the mod hosts the save that the player left. If the player was not the
+        host, it hosts the latest save.
+      - A `goto:` to the session of the player does nothing.
+      - A new command makes an old lobby check stale. (An old check caused a
+        `NullReferenceException` when a local command came after a join command.)
+      - `passwords.json` keeps the password for the session title only. A session ID changes each
+        time a session starts.
+      Result (2026-11-29, HFENDULEAM, three switches in one launch with the test aid, which now
+      sends more commands with ` | ` between them): `goto: test` (the welcome screen), then
+      `goto: aoieu, wrong` (the title menu, the join failed in 2.5 s, the mod hosted `test`), then
+      `goto: SwitchTest`. Each switch completed. 1 s after each wake: sit true, sleep false. The
+      drowsy view started 0.1 s to 0.5 s after the command. Screenshots showed the text on black,
+      then the text over the world during the fade-in.
+      - Not reproduced: the operator stood after a return to a save in which the player sat. The
+        log line `switch after the wake` gives the sit state 1 s after each switch.
 
    Test: the agent does each test with `$TEMP/gears/run-game.sh` and examines the logs. Then
    the operator does the acceptance test of #14 on a flat screen.

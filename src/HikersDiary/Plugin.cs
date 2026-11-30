@@ -63,10 +63,8 @@ public sealed class Plugin : BasePlugin
             "Test aid for a second client: the password of the session in AutoJoinCode.").Value;
         SaveSwitch.Enabled = Config.Bind("Switch", "SaveSwitch", true,
             "The new: and goto: chat commands (#14). Type a command, sit and sleep: then the other save loads. False = normal chat only.").Value;
-        SaveSwitch.SleepSeconds = Config.Bind("Switch", "SleepSeconds", 5f,
-            "The sleep timeout in seconds while the player sits with a command.").Value;
         SaveSwitch.TestCommand = Config.Bind("Spike", "SwitchCommand", "",
-            "Test aid for T3c (#14): 10 s after the gameplay starts, send this text through the chat and sit. Empty = off.").Value.Trim();
+            "Test aid for T3c (#14): 10 s after the gameplay starts, send this text through the chat and sit. More commands: \" | \" between them, one after each gameplay start. Empty = off.").Value.Trim();
         ClassInjector.RegisterTypeInIl2Cpp<DiaryHost>();
         var driver = new GameObject("HikersDiary") { hideFlags = HideFlags.HideAndDontSave };
         Object.DontDestroyOnLoad(driver);

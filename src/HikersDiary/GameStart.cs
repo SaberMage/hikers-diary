@@ -30,6 +30,7 @@ internal static class GameStart
 
     private static StartSequence _seq;
     private static MicCheckMenu _mic;
+    private static Component _menu; // the welcome screen, or in a switch also the title menu
     private static Canvas _canvas;
     private static Image _backdrop;
     private static MenuMusicPlayer _music;
@@ -41,7 +42,6 @@ internal static class GameStart
     // the switch stays black until the first screen is black.
     private static bool _switching;
     private static System.Action _hostTarget;
-    private static GameObject _switchCover;
 
     private static StartPhase Phase => _seq?.Phase ?? StartPhase.Done;
 
@@ -66,11 +66,17 @@ internal static class GameStart
 
         float now = Time.time;
         StartPhase before = _seq.Phase;
-        if (before == StartPhase.WaitMenu) _mic = Object.FindObjectOfType<MicCheckMenu>();
+        if (before == StartPhase.WaitMenu)
+        {
+            _mic = Object.FindObjectOfType<MicCheckMenu>();
+            _menu = _mic;
+            // The game shows the welcome screen only after the first disconnection of a launch. Then the title menu.
+            if (_mic == null && _switching) _menu = Object.FindObjectOfType<TitleMenu>();
+        }
         PlayerCharacter local = before is StartPhase.WaitPlayer or StartPhase.WaitView ? DiaryHost.LocalPlayer() : null;
         bool playerReady = local != null && local.sleeper != null && WorldMenuManager.instance != null;
         bool viewReady = playerReady && PlayerCameraOn();
-        StartPhase after = _seq.Step(now, _mic != null, NetworkServer.active || SwitchJoin.Started, playerReady, viewReady);
+        StartPhase after = _seq.Step(now, _menu != null,NetworkServer.active || SwitchJoin.Started, playerReady, viewReady);
 
         if (after != before)
         {
@@ -92,6 +98,7 @@ internal static class GameStart
             SendSleeping(true, now);
         }
         float cover = _seq.Cover(now);
+        if (_switching) SwitchScreen.Set(cover); // the switch screen does the view and the sound
         if (_backdrop != null) _backdrop.color = new Color(0f, 0f, 0f, cover);
         SetGameSound(1f - cover);
     }
@@ -126,8 +133,6 @@ internal static class GameStart
                 break;
             case StartPhase.WaitPlayer:
                 KeepCanvas();
-                // The session started. The menus of a join are gone: the first screen is the black cover now.
-                EndSwitchCover();
                 break;
             case StartPhase.WaitView:
                 // The game must not enter its sleep state while the first screen shows: a new sleep state plays the
@@ -144,6 +149,7 @@ internal static class GameStart
                 break;
             case StartPhase.Fade:
                 SetMeters(true);
+                SwitchScreen.KeepMusic(_music);
                 if (!_switching) _music?._micSelectASC?.FadeOut(FadeSeconds);
                 break;
             case StartPhase.Ready when _switching:
@@ -174,7 +180,15 @@ internal static class GameStart
         }
         Plugin.Logger.LogInfo($"Diary: game start continue at {Time.time:0.00} s.");
         SendSleeping(false, Time.time);
-        StartWake();
+        if (_switching)
+        {
+            // The first screen of a switch is not visible. The drowsy view decreases with no screen.
+            if (_canvas != null) Object.Destroy(_canvas.gameObject);
+            _canvas = null;
+            _waking = true;
+            SaveSwitch.CheckAfterWake();
+        }
+        else StartWake();
         Stop();
         OwnMenuCall = true;
         WorldMenuManager.instance?.CloseMenu();
@@ -286,6 +300,7 @@ internal static class GameStart
             SetMeters(true);
             kept = false;
         }
+        if (_canvas != null && _canvas.GetComponent<CanvasGroup>() is CanvasGroup hidden) Object.Destroy(hidden);
         if (kept) Object.Destroy(_canvas.gameObject);
         else if (_mic != null)
         {
@@ -299,32 +314,22 @@ internal static class GameStart
         _canvas = null;
         _backdrop = null;
         _seq.End();
-        EndSwitchCover();
+        if (_switching) SwitchScreen.Hide();
         _switching = false;
         _hostTarget = null;
     }
 
     /// <summary>
     /// Start the steps of the game start again after a disconnection (#14, T3c). The host step calls
-    /// <paramref name="hostTarget"/>. The <paramref name="cover"/> stays black until the first screen is black.
+    /// <paramref name="hostTarget"/>. The switch screen stays black until the fade-in of the last step, which is
+    /// shorter than at the game start (T3e).
     /// </summary>
     // [impl->REQ-SAVE-SWITCH]
-    internal static void BeginSwitch(System.Action hostTarget, GameObject cover)
+    internal static void BeginSwitch(System.Action hostTarget)
     {
-        _seq = new StartSequence(FadeSeconds);
+        _seq = new StartSequence(SwitchScreen.TailSeconds);
         _switching = true;
         _hostTarget = hostTarget;
-        _switchCover = cover;
-    }
-
-    // The first screen is black now (or the switch stopped): remove the fade-out cover and give the audio back. The
-    // game buses stay at zero until the fade-in.
-    private static void EndSwitchCover()
-    {
-        if (_switchCover == null) return;
-        Object.Destroy(_switchCover);
-        _switchCover = null;
-        AudioListener.volume = 1f;
     }
 
     // In the first frame of the first screen: a black image behind it, white text and lines, no continue button,
@@ -332,7 +337,7 @@ internal static class GameStart
     private static void StyleFirstScreen()
     {
         _colors.Clear();
-        _canvas = _mic.GetComponentInParent<Canvas>()?.rootCanvas;
+        _canvas = _menu.GetComponentInParent<Canvas>()?.rootCanvas;
         _music = Object.FindObjectOfType<MenuMusicPlayer>();
         if (_canvas == null)
         {
@@ -341,7 +346,15 @@ internal static class GameStart
             return;
         }
         _canvas.sortingOrder = SortingOrder;
-        _mic.continueButton.gameObject.SetActive(false);
+        if (_mic != null) _mic.continueButton.gameObject.SetActive(false);
+        if (_switching)
+        {
+            // A switch does not show the first screen, and its loading menu (T3e). The switch screen is above it.
+            var hide = _canvas.gameObject.AddComponent<CanvasGroup>();
+            hide.alpha = 0f;
+            hide.blocksRaycasts = false;
+            return;
+        }
 
         var go = new GameObject("DiaryBackdrop");
         go.transform.SetParent(_canvas.transform, false);

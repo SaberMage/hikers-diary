@@ -17,17 +17,20 @@ namespace HikersDiary;
 internal static class SaveSwitch
 {
     internal static bool Enabled;
-    internal static float SleepSeconds = 5f;
+    // The sleep timeout while the player sits with a command: the drowsy view starts at once (T3e).
+    private const float SleepSeconds = 0.1f;
     internal static string TestCommand = "";
 
     private static SwitchSequence _seq;
     private static float _initialTimeout = -1f;
-    private static GameObject _coverGo;
-    private static Image _cover;
     private static string _lastState = "";
+    private static string _leftUid; // the save of the session that the player left, if the player was the host
     private static float _wakeCheckAt = -1f;
 
-    // One log line 1 s after a wake with no target: the player must stand and must not sleep.
+    /// <summary>One log line 1 s after the wake at the end of a switch: the player keeps the saved sit.</summary>
+    internal static void CheckAfterWake() => _wakeCheckAt = Time.time + 1f;
+
+    // One log line 1 s after a wake: with no target, the player must stand and must not sleep.
     private static void WakeCheck()
     {
         if (_wakeCheckAt < 0f || Time.time < _wakeCheckAt) return;
@@ -66,6 +69,7 @@ internal static class SaveSwitch
         if (!Enabled) return;
         SwitchJoin.Step();
         WakeCheck();
+        if (!SwitchScreen.HasMusic && !NetworkClient.active) SwitchScreen.KeepMusic(Object.FindObjectOfType<MenuMusicPlayer>());
         _seq ??= new SwitchSequence(GameStart.FadeSeconds);
         TestStep();
         if (_seq.Phase == SwitchPhase.Idle) return;
@@ -83,16 +87,11 @@ internal static class SaveSwitch
         if (after != before)
         {
             Plugin.Logger.LogInfo($"Diary: switch {before} -> {after} at {now:0.00} s.");
-            if (after == SwitchPhase.FadeOut) MakeCover();
-            else if (after == SwitchPhase.Idle) RemoveCover();
+            if (after == SwitchPhase.FadeOut) SwitchScreen.Show(OldTitle(), TargetTitle());
+            else if (after == SwitchPhase.Idle) SwitchScreen.Hide();
             else if (after == SwitchPhase.Disconnect) Disconnect(local);
         }
-        if (_cover != null)
-        {
-            float c = _seq.Cover(now);
-            _cover.color = new Color(0f, 0f, 0f, c);
-            AudioListener.volume = 1f - c;
-        }
+        if (_seq.Phase is SwitchPhase.FadeOut or SwitchPhase.Disconnect) SwitchScreen.Set(_seq.Cover(now));
     }
 
     /// <summary>A command from the local chat. Returns false if the target is not valid. Then the switch does not start.</summary>
@@ -107,12 +106,19 @@ internal static class SaveSwitch
                 Plugin.Logger.LogWarning($"Diary: switch command not done: '{cmd.Target}' is {(t.Kind == TargetKind.None ? "not a save, a friend session or a session ID" : "the title of two or more saves or friend sessions")}.");
                 return false;
             }
+            if (t.Kind == TargetKind.Join && !NetworkServer.active && NetworkClient.isConnected &&
+                string.Equals(EOSPrivateLobbyManager.Instance?.CurrentLobbyCode, t.Code, System.StringComparison.OrdinalIgnoreCase))
+            {
+                Plugin.Logger.LogWarning($"Diary: switch command not done: the player is in the session {t.Code} now.");
+                return false;
+            }
             if (t.Kind == TargetKind.Join) join = t;
         }
         else if (Resolve(cmd, false, out _, out _) == null) return false;
         _seq ??= new SwitchSequence(GameStart.FadeSeconds);
         _seq.Arm(cmd);
         _join = join;
+        _lookup++; // a new command makes the result of an old lobby check stale
         if (join != null) StartLookup(join);
         Plugin.Logger.LogInfo($"Diary: switch command {cmd.Kind} '{cmd.Target}' ({cmd.Players?.ToString() ?? "no"} player count). Sit and sleep to switch.");
         return true;
@@ -170,9 +176,23 @@ internal static class SaveSwitch
         if (!started) _found = false;
     }
 
+    // The title of the session that the player leaves: the save of the host, or the world of the joined session.
+    private static string OldTitle() =>
+        NetworkServer.active ? SaveManager.instance?.currentData?.slotName ?? "" :
+        EOSPrivateLobbyManager.Instance?.GetJoinedLobbyInfo()?.worldName ?? "";
+
+    private static string TargetTitle()
+    {
+        if (_join != null) return _join.Title.Length > 0 ? _join.Title : _join.Code;
+        ChatCommand cmd = _seq.Command;
+        string title = cmd == null ? "" : Resolve(cmd, false, out _, out _)?.slotName;
+        return string.IsNullOrEmpty(title) ? cmd?.Target ?? "" : title;
+    }
+
     private static void Disconnect(PlayerCharacter local)
     {
         ChatCommand cmd = _seq.Command;
+        _leftUid = NetworkServer.active ? SaveManager.instance?.currentData?.filenameUid : null;
         System.Action host = () => HostTarget(cmd);
         // [impl->REQ-FRIEND-JOIN]
         if (_join != null)
@@ -182,12 +202,13 @@ internal static class SaveSwitch
             if (_found == true)
             {
                 string pw = typed ? cmd.Password : _passwords.Get(join.Title);
-                host = () => SwitchJoin.Start(join, pw, () => { if (typed || !HostCopy(join.Title)) HostLatestOrMenus(); });
+                SwitchScreen.SetTarget(TargetTitle()); // the lobby check possibly gave the title
+                host = () => SwitchJoin.Start(join, pw, () => { if (typed || !HostCopy(join.Title)) HostLeftOrLatest(); });
             }
             else if (!typed && HasCopy(join.Title))
             {
                 Plugin.Logger.LogInfo($"Diary: switch found no lobby {join.Code}. Host the local copy '{join.Title}'.");
-                host = () => { if (!HostCopy(join.Title)) HostLatestOrMenus(); };
+                host = () => { if (!HostCopy(join.Title)) HostLeftOrLatest(); };
             }
             else
             {
@@ -202,12 +223,10 @@ internal static class SaveSwitch
         if (menus.Length == 0)
         {
             Plugin.Logger.LogWarning("Diary: switch found no DisconnectConfirmMenu. The switch stops.");
-            RemoveCover();
+            SwitchScreen.Hide();
             return;
         }
-        GameStart.BeginSwitch(host, _coverGo);
-        _coverGo = null;
-        _cover = null;
+        GameStart.BeginSwitch(host);
         Plugin.Logger.LogInfo("Diary: switch disconnects.");
         menus[0].ActionDisconnect();
     }
@@ -219,8 +238,8 @@ internal static class SaveSwitch
         if (save != null) DiaryHost.HostSave(save, players);
         else
         {
-            Plugin.Logger.LogWarning($"Diary: switch target not valid after the disconnection ({why}). Host the latest save.");
-            DiaryHost.HostLatestSave();
+            Plugin.Logger.LogWarning($"Diary: switch target not valid after the disconnection ({why}). Host the save that the player left, or the latest save.");
+            HostLeftOrLatest();
         }
     }
 
@@ -229,7 +248,7 @@ internal static class SaveSwitch
     private static void WakeAndStand(PlayerCharacter local)
     {
         _seq.Cancel();
-        RemoveCover();
+        SwitchScreen.Hide();
         SetTimeout(local.sleeper, false);
         local.sleeper.RecordAction();
         local.sitter.SetSittingLocal(false);
@@ -251,8 +270,16 @@ internal static class SaveSwitch
         return true;
     }
 
-    private static void HostLatestOrMenus()
+    // After a failed join: host the save that the player left (T3e), else the latest save, else the menus.
+    private static void HostLeftOrLatest()
     {
+        var saves = SaveManager.GetAllSaveDatasInFolder();
+        for (int i = 0; _leftUid != null && saves != null && i < saves.Count; i++)
+            if (saves[i].filenameUid == _leftUid)
+            {
+                DiaryHost.HostSave(saves[i], DiaryHost.SavedPlayers(_leftUid));
+                return;
+            }
         if (DiaryHost.HostLatestSave()) return;
         Plugin.Logger.LogWarning("Diary: switch has no save to host. The menus of the game come back.");
         GameStart.Stop();
@@ -305,50 +332,26 @@ internal static class SaveSwitch
         return titles;
     }
 
-    // The fade-out cover: a black image above all canvases of the game. It stays while the scenes change.
-    private static void MakeCover()
-    {
-        _coverGo = new GameObject("DiarySwitchCover");
-        Object.DontDestroyOnLoad(_coverGo);
-        var canvas = _coverGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 32001; // above the first screen: the menus of a join are not visible
-        var img = new GameObject("Black");
-        img.transform.SetParent(_coverGo.transform, false);
-        var rect = img.AddComponent<RectTransform>();
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-        _cover = img.AddComponent<Image>();
-        _cover.color = Color.clear;
-        _cover.raycastTarget = false;
-    }
-
-    private static void RemoveCover()
-    {
-        if (_coverGo != null) Object.Destroy(_coverGo);
-        _coverGo = null;
-        _cover = null;
-        AudioListener.volume = 1f;
-    }
-
     // Test aid (Spike.SwitchCommand): 10 s after the gameplay starts, send the command through the chat and sit.
     private static float _playAt = -1f;
-    private static bool _testSent;
+    private static PlayerCharacter _testPlayer;
+    private static int _testSent; // the count of commands sent: the test command can have more commands, with " | " between them
 
     private static void TestStep()
     {
-        if (string.IsNullOrEmpty(TestCommand) || _testSent) return;
+        string[] cmds = (TestCommand ?? "").Split(" | ");
+        if (string.IsNullOrEmpty(TestCommand) || _testSent >= cmds.Length) return;
         PlayerCharacter local = DiaryHost.LocalPlayer();
         if (local == null || GameStart.Active) { _playAt = -1f; return; }
         if (_playAt < 0f) { _playAt = Time.time; return; }
         if (Time.time - _playAt < 10f || TextChatInput.instance == null || local.texter == null || local.sitter == null) return;
-        _testSent = true;
+        if (local == _testPlayer) return; // one command for each gameplay: wait for the player of the next session
+        _testPlayer = local;
+        string cmd = cmds[_testSent++];
         TextChatInput.instance.OpenInput();
         local.texter.isPlayerTextChatting = true;
-        TextChatInput.instance.inputField.text = TestCommand;
-        Plugin.Logger.LogInfo($"Diary: test aid sends '{TestCommand}' and sits.");
+        TextChatInput.instance.inputField.text = cmd;
+        Plugin.Logger.LogInfo($"Diary: test aid sends '{cmd}' and sits.");
         local.texter.TrySendTextChat();
         local.sitter.SetSittingLocal(true);
     }

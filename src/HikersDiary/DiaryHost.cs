@@ -1197,6 +1197,7 @@ public sealed class DiaryHost : MonoBehaviour
         // The host menu (MagicCode) makes the join code. The EOS lobby needs it.
         EOSPrivateLobbyManager.Instance.GenerateGameCode();
         Plugin.Logger.LogInfo($"Host save '{save.slotName}' ({save.filenameUid}), {players} players, join code {EOSPrivateLobbyManager.Instance.CurrentLobbyCode}.");
+        SwitchScreen.SetTarget(save.slotName); // a switch shows the save that loads (also a fallback)
         NetworkMinder.StartHost();
     }
 
