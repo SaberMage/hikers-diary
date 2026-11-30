@@ -414,6 +414,24 @@ These items are not in the scope: the join at start, the session history walk an
       then the text over the world during the fade-in.
       - Not reproduced: the operator stood after a return to a save in which the player sat. The
         log line `switch after the wake` gives the sit state 1 s after each switch.
+      Second round (2026-11-29, operator):
+      - The first line is `Farewell, "<current title>".`
+      - At the end of a switch, the player stays in the sleep state of the game (no snore). The
+        normal actions of the game end it.
+      - The player input stops and the crosshair goes away from the start of the fade-out to the
+        end of the fade-in. (A mouse movement during the fade-out woke the player and stopped the
+        switch.)
+      - The title menu music goes on from the point where it stopped at the end of the last
+        switch. A new launch starts it from the beginning.
+      - A failed join plays the sound of a player who leaves (`Corpse.deathSound`,
+        `fly_lobby_death_01`). The text fades out in 1 s. Then
+        `"<target title>": incorrect password.` / `Returning to "<fallback title>"...` fades in
+        in 1 s. For other failures the reason is `no connection`.
+      - The sit of a client that comes back to a friend session: request #11 does it.
+      Result (2026-11-29, HFENDULEAM): `goto: test | goto: aoieu, wrong` with a mouse movement
+      of 2 s in the first fade-out: the two switches completed. 1 s after each end: sit true,
+      sleep true. The second fade-out started at once (the player slept). The music started at
+      17.5 s. A screenshot 2.2 s after the failure showed the failure text.
 
    Test: the agent does each test with `$TEMP/gears/run-game.sh` and examines the logs. Then
    the operator does the acceptance test of #14 on a flat screen.

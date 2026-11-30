@@ -71,7 +71,7 @@ internal static class SwitchJoin
                 Plugin.Logger.LogInfo($"Diary: switch sent the password {Time.time - _at:0.0} s after the join call.");
             }
         }
-        if (!_failed && Time.time - _at >= TimeoutSeconds) Fail("no session after 30 s");
+        if (!_failed && Time.time - _at >= TimeoutSeconds) Fail("no session after 30 s", "no connection");
         if (!_failed) return;
         // The game stops the client after its error menu. Stop it here only if the game did not.
         float since = Time.time - _failAt;
@@ -100,11 +100,12 @@ internal static class SwitchJoin
         Plugin.Logger.LogInfo($"Diary: switch put the join code {_guardCode} back after the leave of the failed join.");
     }
 
-    internal static void Fail(string why)
+    internal static void Fail(string why, string reason)
     {
         if (_target == null || _failed) return;
         _failed = true;
         _failAt = Time.time;
+        SwitchScreen.Fail(_target.Title.Length > 0 ? _target.Title : _target.Code, reason);
         // Do not stop the client here: the game is possibly in its auth handler, and it uses the client after it.
         Plugin.Logger.LogWarning($"Diary: switch join of {_target.Code} failed ({why}) {Time.time - _at:0.0} s after the join call.");
     }
@@ -118,7 +119,7 @@ internal static class SwitchJoinErrorPatch
     private static bool Prefix(ErrorUtils.ErrorType errorType)
     {
         if (!SwitchJoin.Joining) return true;
-        SwitchJoin.Fail($"error menu {errorType}");
+        SwitchJoin.Fail($"error menu {errorType}", errorType == ErrorUtils.ErrorType.NoConnectWrongPassword ? "incorrect password" : "no connection");
         return false;
     }
 }

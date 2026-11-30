@@ -24,6 +24,15 @@ internal static class SwitchScreen
     private static string _old = "";
     private static AudioSource _music;
     private static float _musicVolume;
+    private static float _musicTime; // where the music stopped at the end of the last switch: the next switch goes on from it
+
+    // A failed join: the old text fades out in 1 s, then the new text fades in in 1 s.
+    private const float TextFadeSeconds = 1f;
+    private static string _failLine = "";
+    private static string _failText;
+    private static float _failAt = -1f, _failInAt = -1f;
+    private static AudioSource _sfx;
+    private static AudioClip _failClip;
     private static readonly List<(AudioBus bus, float volume)> _buses = new();
 
     internal static bool Shown => _go != null;
@@ -48,6 +57,10 @@ internal static class SwitchScreen
         _music.playOnAwake = false;
         _music.spatialBlend = 0f;
         _music.volume = 0f;
+        _sfx = go.AddComponent<AudioSource>();
+        _sfx.playOnAwake = false;
+        _sfx.spatialBlend = 0f;
+        FindFailSound();
         float v = cue.Volume?.Value ?? 1f;
         _musicVolume = v is > 0f and <= 1f ? v : 1f;
         Plugin.Logger.LogInfo($"Diary: switch keeps the music '{cue.Clip.name}', cue volume {v:0.00}, bus {cue.Bus?.name ?? "none"}, group {_music.outputAudioMixerGroup?.name ?? "none"}.");
@@ -94,14 +107,48 @@ internal static class SwitchScreen
         if (_music != null)
         {
             _music.volume = 0f;
+            _music.time = _musicTime < _music.clip.length ? _musicTime : 0f;
             _music.Play();
+            Plugin.Logger.LogInfo($"Diary: switch music starts at {_music.time:0.0} s of {_music.clip.length:0.0} s.");
         }
     }
 
-    /// <summary>The second line: the save or the session that loads.</summary>
+    /// <summary>The second line: the save or the session that loads. After a failed join, the save of the fallback.</summary>
     internal static void SetTarget(string newTitle)
     {
-        if (_text != null) _text.text = $"\"{_old}\" sleeps.\n\"{newTitle}\" is next~";
+        if (_text == null) return;
+        if (_failAt >= 0f) _failText = $"{_failLine}\nReturning to \"{newTitle}\"...";
+        else _text.text = $"Farewell, \"{_old}\".\n\"{newTitle}\" is next~";
+    }
+
+    /// <summary>A join failed: play the disconnection sound, and change the text (see <see cref="Step"/>).</summary>
+    internal static void Fail(string targetTitle, string reason)
+    {
+        if (_text == null || _failAt >= 0f) return;
+        _failLine = $"\"{targetTitle}\": {reason}.";
+        _failText = null;
+        _failAt = Time.time;
+        _failInAt = -1f;
+        if (_sfx != null && _failClip == null) FindFailSound(); // the corpse is possibly loaded only with a world
+        if (_sfx != null && _failClip != null) _sfx.PlayOneShot(_failClip);
+    }
+
+    /// <summary>Call it in each frame: after a failed join, the old text fades out, then the new text fades in.</summary>
+    internal static void Step()
+    {
+        if (_text == null || _failAt < 0f) return;
+        float now = Time.time;
+        if (now - _failAt < TextFadeSeconds || _failText == null)
+        {
+            _text.alpha = Mathf.Clamp01(1f - (now - _failAt) / TextFadeSeconds);
+            return;
+        }
+        if (_failInAt < 0f)
+        {
+            _failInAt = now;
+            _text.text = _failText;
+        }
+        _text.alpha = Mathf.Clamp01((now - _failInAt) / TextFadeSeconds);
     }
 
     /// <summary>0 = no cover, full game sound, no music. 1 = black, no game sound, full music.</summary>
@@ -116,7 +163,12 @@ internal static class SwitchScreen
     {
         foreach (var (bus, volume) in _buses) if (bus != null) bus.BusVolume.Value = volume;
         _buses.Clear();
-        if (_music != null) _music.Stop();
+        if (_music != null && _music.isPlaying)
+        {
+            _musicTime = _music.time;
+            _music.Stop();
+        }
+        _failAt = _failInAt = -1f;
         if (_go != null) Object.Destroy(_go);
         _go = null;
         _group = null;
@@ -133,6 +185,22 @@ internal static class SwitchScreen
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         return go;
+    }
+
+    // The sound of a failed join: the disconnection sound of the game.
+    private static void FindFailSound()
+    {
+        // The game plays Corpse.deathSound when a player leaves a session.
+        foreach (var corpse in Resources.FindObjectsOfTypeAll<Corpse>())
+        {
+            SoundCue c = corpse?.deathSound?.TryGetCue();
+            if (c == null || c.Clip == null) continue;
+            _failClip = c.Clip;
+            _sfx.outputAudioMixerGroup = c.Bus?.MixerGroup;
+            _sfx.volume = c.Volume?.Value is float v and > 0f and <= 1f ? v : 1f;
+            break;
+        }
+        Plugin.Logger.LogInfo($"Diary: switch fail sound {_failClip?.name ?? "none"}, volume {_sfx.volume:0.00}.");
     }
 
     // The font of the menu text (the light cut of "Cooper Medium SDF", the font of the welcome screen).

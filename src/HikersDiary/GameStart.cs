@@ -49,7 +49,7 @@ internal static class GameStart
     internal static bool Active => Phase is >= StartPhase.WaitHost and < StartPhase.Done;
 
     /// <summary>True while the first screen controls the input of the local player.</summary>
-    internal static bool HoldsInput => Phase is >= StartPhase.WaitView and < StartPhase.Done;
+    internal static bool HoldsInput => Phase is >= StartPhase.WaitView and < StartPhase.Done || SaveSwitch.FadingOut;
 
     /// <summary>True while the game must not stop the intro music. The fade stops it.</summary>
     internal static bool KeepsMusic => !_switching && Phase is >= StartPhase.WaitHost and < StartPhase.Ready;
@@ -170,25 +170,34 @@ internal static class GameStart
     internal static void Continue()
     {
         PlayerCharacter local = DiaryHost.LocalPlayer();
-        if (local != null)
-        {
-            // The game was not in its sleep state. Give it the end of a sleep state, so that it plays the wake sound.
-            local.sleeper.preventSleeping = false;
-            local.sleeper._wasSleeping = true;
-            local.sleeper._sleepSoundToggle = true;
-            local.sleeper.RecordAction();
-        }
         Plugin.Logger.LogInfo($"Diary: game start continue at {Time.time:0.00} s.");
-        SendSleeping(false, Time.time);
         if (_switching)
         {
-            // The first screen of a switch is not visible. The drowsy view decreases with no screen.
+            // The end of a switch (T3e): the player stays in the sleep state of the game, with no snore. The normal
+            // actions of the game end it. The first screen of a switch is not visible.
+            if (local != null)
+            {
+                local.sleeper.preventSleeping = false;
+                local.sleeper._wasSleeping = true;
+                local.sleeper.timeAtLastAction = Time.time - local.sleeper.timeTilSleep - 1f;
+            }
             if (_canvas != null) Object.Destroy(_canvas.gameObject);
             _canvas = null;
-            _waking = true;
             SaveSwitch.CheckAfterWake();
         }
-        else StartWake();
+        else
+        {
+            if (local != null)
+            {
+                // The game was not in its sleep state. Give it the end of a sleep state, so that it plays the wake sound.
+                local.sleeper.preventSleeping = false;
+                local.sleeper._wasSleeping = true;
+                local.sleeper._sleepSoundToggle = true;
+                local.sleeper.RecordAction();
+            }
+            SendSleeping(false, Time.time);
+            StartWake();
+        }
         Stop();
         OwnMenuCall = true;
         WorldMenuManager.instance?.CloseMenu();
@@ -272,6 +281,15 @@ internal static class GameStart
     {
         var w = WorldManager.instance;
         if (w != null && w.inUI) w.inUI = false;
+    }
+
+    /// <summary>The fade-out of a switch (T3e): the player input stops and the crosshair goes away, until the fade-in ends.</summary>
+    internal static void HoldSwitchInput(bool on)
+    {
+        OwnMenuCall = true;
+        ControlsManager.SetMenuMode(on);
+        OwnMenuCall = false;
+        SetCrosshair(!on);
     }
 
     private static void SetCrosshair(bool on)

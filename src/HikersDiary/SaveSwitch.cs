@@ -17,6 +17,9 @@ namespace HikersDiary;
 internal static class SaveSwitch
 {
     internal static bool Enabled;
+
+    /// <summary>True from the fade-out to the disconnection: the player input stops (T3e).</summary>
+    internal static bool FadingOut => _seq?.Phase is SwitchPhase.FadeOut or SwitchPhase.Disconnect;
     // The sleep timeout while the player sits with a command: the drowsy view starts at once (T3e).
     private const float SleepSeconds = 0.1f;
     internal static string TestCommand = "";
@@ -68,6 +71,7 @@ internal static class SaveSwitch
     {
         if (!Enabled) return;
         SwitchJoin.Step();
+        SwitchScreen.Step();
         WakeCheck();
         if (!SwitchScreen.HasMusic && !NetworkClient.active) SwitchScreen.KeepMusic(Object.FindObjectOfType<MenuMusicPlayer>());
         _seq ??= new SwitchSequence(GameStart.FadeSeconds);
@@ -87,8 +91,16 @@ internal static class SaveSwitch
         if (after != before)
         {
             Plugin.Logger.LogInfo($"Diary: switch {before} -> {after} at {now:0.00} s.");
-            if (after == SwitchPhase.FadeOut) SwitchScreen.Show(OldTitle(), TargetTitle());
-            else if (after == SwitchPhase.Idle) SwitchScreen.Hide();
+            if (after == SwitchPhase.FadeOut)
+            {
+                SwitchScreen.Show(OldTitle(), TargetTitle());
+                GameStart.HoldSwitchInput(true);
+            }
+            else if (after == SwitchPhase.Idle)
+            {
+                SwitchScreen.Hide();
+                GameStart.HoldSwitchInput(false);
+            }
             else if (after == SwitchPhase.Disconnect) Disconnect(local);
         }
         if (_seq.Phase is SwitchPhase.FadeOut or SwitchPhase.Disconnect) SwitchScreen.Set(_seq.Cover(now));
@@ -224,6 +236,7 @@ internal static class SaveSwitch
         {
             Plugin.Logger.LogWarning("Diary: switch found no DisconnectConfirmMenu. The switch stops.");
             SwitchScreen.Hide();
+            GameStart.HoldSwitchInput(false);
             return;
         }
         GameStart.BeginSwitch(host);
@@ -249,6 +262,7 @@ internal static class SaveSwitch
     {
         _seq.Cancel();
         SwitchScreen.Hide();
+        GameStart.HoldSwitchInput(false);
         SetTimeout(local.sleeper, false);
         local.sleeper.RecordAction();
         local.sitter.SetSittingLocal(false);
@@ -353,7 +367,7 @@ internal static class SaveSwitch
         TextChatInput.instance.inputField.text = cmd;
         Plugin.Logger.LogInfo($"Diary: test aid sends '{cmd}' and sits.");
         local.texter.TrySendTextChat();
-        local.sitter.SetSittingLocal(true);
+        if (!local.sitter.isSittingLocal) local.sitter.SetSittingLocal(true); // a sit of a sitting player is an action: it ends the sleep
     }
 }
 
