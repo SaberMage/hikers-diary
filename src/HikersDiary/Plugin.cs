@@ -65,6 +65,10 @@ public sealed class Plugin : BasePlugin
             "The new: and goto: chat commands (#14). Type a command, sit and sleep: then the other save loads. False = normal chat only.").Value;
         SaveSwitch.TestCommand = Config.Bind("Spike", "SwitchCommand", "",
             "Test aid for T3c (#14): 10 s after the gameplay starts, send this text through the chat and sit. More commands: \" | \" between them, one after each gameplay start. Empty = off.").Value.Trim();
+        HintSigns.Enabled = SaveSwitch.Enabled && Config.Bind("Switch", "HintSigns", true,
+            "Host only: write the hints for the new: and goto: commands on the empty signs of the notice board in the start area (#15).").Value;
+        HintSigns.LookAtSigns = Config.Bind("Spike", "LookAtSigns", false,
+            "Test aid for T4 (#15): 10 s after the gameplay starts, stand in front of the notice board in the start area.").Value;
         ClassInjector.RegisterTypeInIl2Cpp<DiaryHost>();
         var driver = new GameObject("HikersDiary") { hideFlags = HideFlags.HideAndDontSave };
         Object.DontDestroyOnLoad(driver);

@@ -442,7 +442,31 @@ These items are not in the scope: the join at start, the session history walk an
 
    Test: the agent does each test with `$TEMP/gears/run-game.sh` and examines the logs. Then
    the operator does the acceptance test of #14 on a flat screen.
-4. **T4 — hint signs (#15).** Plan it after T3.
+<!-- [doc->REQ-HINT-SIGNS] -->
+4. **T4 — hint signs (#15).** The requirement is `REQ-HINT-SIGNS`.
+   Result of the spike (2026-11-29, test tool `Spike.SignSpike`, flat screen):
+   - The start area (`Hub`) has a notice board (`NoticeBoardWhiteboards`) near the spawn room.
+     It has three wall hooks. Each hook holds a writable sign (`SignProp left`, `center`,
+     `right`). A sign is a prop (`NetworkIdentity`, `PeckEffectTextInput`). A player pecks it
+     and writes on it. The text is the sync variable `networkedText`. The server sets it with
+     `ServerSetText(text, author)`.
+   - The left sign shows a note of the game ("If you're heading out alone, consider leaving a
+     note."). The center sign and the right sign are empty.
+   - The world has one more writable sign (`SpareSignProp`), far from the start area.
+   Design (2026-11-29):
+   - The host writes the `new:` hint on the center sign and the `goto:` hint on the right sign
+     (`HintSigns`, every 2 s). These are the signs of the game, thus all players see the hints,
+     also players with no mod. No new 3D asset is necessary.
+   - The `goto:` hint shows the save title and the session ID (`CurrentLobbyCode`). The ID
+     comes some seconds after the host starts, thus the hint changes then.
+   - The mod writes on a sign only if the sign is empty or shows an old hint (Core `SignHint`,
+     unit tests). A note of a player stays. The left sign does not change.
+   - Config: `Switch.HintSigns` (default true). Test aid: `Spike.LookAtSigns`.
+   Result (2026-11-29, HFENDULEAM, flat screen, `Spike.AutoHost` true, save `test`): the host
+   wrote the two hints in the first check. The `goto:` hint had the title and the ID
+   (`"test"`, `BSLNBK`). A screenshot showed the three signs: the note of the game, then the two
+   hints. The text fits on each sign. The log has no exceptions. The operator must examine the
+   signs and do the acceptance test of #15.
 5. **T5 — save picker (#9).** Plan it after T4. For the photo, the frame capture is necessary
    (rule 10).
 
