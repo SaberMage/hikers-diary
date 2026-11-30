@@ -415,7 +415,7 @@ These items are not in the scope: the join at start, the session history walk an
       - Not reproduced: the operator stood after a return to a save in which the player sat. The
         log line `switch after the wake` gives the sit state 1 s after each switch.
       Second round (2026-11-29, operator):
-      - The first line is `Farewell, "<current title>".`
+      - The text is `Farewell, "<current title>"~` / `"<target title>" is loading.` (third round).
       - At the end of a switch, the player stays in the sleep state of the game (no snore). The
         normal actions of the game end it.
       - The player input stops and the crosshair goes away from the start of the fade-out to the
@@ -423,8 +423,9 @@ These items are not in the scope: the join at start, the session history walk an
         switch.)
       - The title menu music goes on from the point where it stopped at the end of the last
         switch. A new launch starts it from the beginning.
-      - A failed join plays the sound of a player who leaves (`Corpse.deathSound`,
-        `fly_lobby_death_01`). The text fades out in 1 s. Then
+      - A failed join plays `sfx_progress_bar_fail` (third round: the operator chose it from 51
+        sounds that a test aid played in the game). The mod finds the clip when the fade-out
+        starts, while the world is loaded. The text fades out in 1 s. Then
         `"<target title>": incorrect password.` / `Returning to "<fallback title>"...` fades in
         in 1 s. For other failures the reason is `no connection`.
       - The sit of a client that comes back to a friend session: request #11 does it.
@@ -432,6 +433,11 @@ These items are not in the scope: the join at start, the session history walk an
       of 2 s in the first fade-out: the two switches completed. 1 s after each end: sit true,
       sleep true. The second fade-out started at once (the player slept). The music started at
       17.5 s. A screenshot 2.2 s after the failure showed the failure text.
+      Third round (2026-11-29, operator):
+      - The menu open and close sounds of the game are silent during a switch and at continue.
+        (`Continue` closed the world menu after the end of the game start, thus the close sound
+        played.) The mouse cursor does not show during a switch.
+      - Not tested by the agent: the sounds. The operator must listen to the next switch.
 
    Test: the agent does each test with `$TEMP/gears/run-game.sh` and examines the logs. Then
    the operator does the acceptance test of #14 on a flat screen.

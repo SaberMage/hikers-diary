@@ -104,6 +104,7 @@ internal static class SwitchScreen
         SetTarget(newTitle);
 
         FindGameBuses();
+        if (_sfx != null && _failClip == null) FindFailSound(); // the world is loaded now
         if (_music != null)
         {
             _music.volume = 0f;
@@ -118,7 +119,7 @@ internal static class SwitchScreen
     {
         if (_text == null) return;
         if (_failAt >= 0f) _failText = $"{_failLine}\nReturning to \"{newTitle}\"...";
-        else _text.text = $"Farewell, \"{_old}\".\n\"{newTitle}\" is next~";
+        else _text.text = $"Farewell, \"{_old}\"~\n\"{newTitle}\" is loading.";
     }
 
     /// <summary>A join failed: play the disconnection sound, and change the text (see <see cref="Step"/>).</summary>
@@ -129,7 +130,7 @@ internal static class SwitchScreen
         _failText = null;
         _failAt = Time.time;
         _failInAt = -1f;
-        if (_sfx != null && _failClip == null) FindFailSound(); // the corpse is possibly loaded only with a world
+        if (_sfx != null && _failClip == null) FindFailSound();
         if (_sfx != null && _failClip != null) _sfx.PlayOneShot(_failClip);
     }
 
@@ -187,20 +188,21 @@ internal static class SwitchScreen
         return go;
     }
 
-    // The sound of a failed join: the disconnection sound of the game.
+    // The sound of a failed join (the operator chose it, 2026-11-29). Its clip is possibly loaded only with a world.
+    private const string FailClipName = "sfx_progress_bar_fail";
+
     private static void FindFailSound()
     {
-        // The game plays Corpse.deathSound when a player leaves a session.
-        foreach (var corpse in Resources.FindObjectsOfTypeAll<Corpse>())
+        foreach (var c in Resources.FindObjectsOfTypeAll<SoundCue>())
         {
-            SoundCue c = corpse?.deathSound?.TryGetCue();
-            if (c == null || c.Clip == null) continue;
+            if (c == null || c.Clip == null || c.Clip.name != FailClipName) continue;
             _failClip = c.Clip;
+            _sfx.clip = c.Clip; // a reference keeps the clip loaded after the world unloads
             _sfx.outputAudioMixerGroup = c.Bus?.MixerGroup;
             _sfx.volume = c.Volume?.Value is float v and > 0f and <= 1f ? v : 1f;
-            break;
+            Plugin.Logger.LogInfo($"Diary: switch fail sound {c.name}, volume {_sfx.volume:0.00}.");
+            return;
         }
-        Plugin.Logger.LogInfo($"Diary: switch fail sound {_failClip?.name ?? "none"}, volume {_sfx.volume:0.00}.");
     }
 
     // The font of the menu text (the light cut of "Cooper Medium SDF", the font of the welcome screen).

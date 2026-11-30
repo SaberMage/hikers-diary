@@ -45,6 +45,9 @@ internal static class GameStart
 
     private static StartPhase Phase => _seq?.Phase ?? StartPhase.Done;
 
+    /// <summary>True from the disconnection of a switch to its end.</summary>
+    internal static bool InSwitch => _switching;
+
     /// <summary>True from the first screen until the game start is complete.</summary>
     internal static bool Active => Phase is >= StartPhase.WaitHost and < StartPhase.Done;
 
@@ -83,7 +86,8 @@ internal static class GameStart
             Plugin.Logger.LogInfo($"Diary: game start {before} -> {after} at {now:0.00} s.");
             Enter(after, local);
         }
-        if (Active) KeepCursor();
+        if (Active && !_switching) KeepCursor();
+        if (_switching && HoldsInput) Cursor.visible = false; // a switch shows no cursor (T3e)
         if (HoldsInput)
         {
             // The game switches the controls back to the gameplay while the world loads. Keep the menu controls.
@@ -144,7 +148,7 @@ internal static class GameStart
                 wm.OpenMenu();
                 OwnMenuCall = false;
                 if (wm.pauseMenuForCurrentMode != null) wm.pauseMenuForCurrentMode.gameObject.SetActive(false);
-                CursorManager.SetFree();
+                if (!_switching) CursorManager.SetFree();
                 Plugin.Logger.LogInfo($"Diary: game start holds the input. Event system: {EventSystem.current?.name ?? "none"}.");
                 break;
             case StartPhase.Fade:
@@ -428,7 +432,8 @@ internal static class GameStartPatches
     // The menu calls of the game start make no sound.
     private static bool Mute(WorldMenuManager wm, bool run)
     {
-        if (run && GameStart.Active)
+        // Also the close of continue (after the end of the game start) and all menu calls of a switch (T3e).
+        if (run && (GameStart.Active || GameStart.OwnMenuCall || GameStart.InSwitch || SaveSwitch.FadingOut))
         {
             _openSound = wm.pauseMenuOpenSound;
             _closeSound = wm.pauseMenuCloseSound;

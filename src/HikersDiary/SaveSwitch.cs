@@ -103,7 +103,11 @@ internal static class SaveSwitch
             }
             else if (after == SwitchPhase.Disconnect) Disconnect(local);
         }
-        if (_seq.Phase is SwitchPhase.FadeOut or SwitchPhase.Disconnect) SwitchScreen.Set(_seq.Cover(now));
+        if (_seq.Phase is SwitchPhase.FadeOut or SwitchPhase.Disconnect)
+        {
+            SwitchScreen.Set(_seq.Cover(now));
+            Cursor.visible = false;
+        }
     }
 
     /// <summary>A command from the local chat. Returns false if the target is not valid. Then the switch does not start.</summary>
