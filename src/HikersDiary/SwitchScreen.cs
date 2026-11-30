@@ -124,7 +124,25 @@ internal static class SwitchScreen
     {
         if (_text == null) return;
         if (_failAt >= 0f) _failText = $"{_failLine}\nReturning to \"{newTitle}\"...";
-        else _text.text = $"Farewell, \"{_old}\"~\n\"{newTitle}\" now loading...";
+        else
+        {
+            _top = $"Farewell, \"{_old}\"~";
+            _bottom = $"\"{newTitle}\" now loading...";
+            Compose(Time.time);
+        }
+    }
+
+    // The two lines of a switch (operator, 2026-11-29): the top line fades in after 0.5 s. The bottom line fades in 3 s
+    // after the top line starts, and at that time the top line starts to fade out. Each fade is 2 s.
+    private static string _top = "", _bottom = "";
+    private const float BottomDelaySeconds = 3f;
+
+    private static void Compose(float now)
+    {
+        float t = now - _shownAt - TextDelaySeconds;
+        float top = Mathf.Clamp01(t / TextInSeconds) * (1f - Mathf.Clamp01((t - BottomDelaySeconds) / TextInSeconds));
+        float bottom = Mathf.Clamp01((t - BottomDelaySeconds) / TextInSeconds);
+        _text.text = $"<alpha=#{(int)(top * 255):X2}>{_top}\n<alpha=#{(int)(bottom * 255):X2}>{_bottom}";
     }
 
     /// <summary>A join failed: play the disconnection sound, and change the text (see <see cref="Step"/>).</summary>
@@ -146,7 +164,8 @@ internal static class SwitchScreen
         float now = Time.time;
         if (_failAt < 0f)
         {
-            _text.alpha = Mathf.Clamp01((now - _shownAt - TextDelaySeconds) / TextInSeconds);
+            _text.alpha = 1f;
+            Compose(now);
             return;
         }
         if (now - _failAt < TextFadeSeconds || _failText == null)

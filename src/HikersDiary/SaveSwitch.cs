@@ -55,6 +55,8 @@ internal static class SaveSwitch
     private static bool _plaqueJoin; // a join from a plaque: a failed join never loads the local copy (T5c)
     private static PlayerCharacter _plaquePlayer;
     private static bool _plaqueStood; // the local player stood one time in this gameplay
+    private static float _standSince = -1f;
+    private const float StandSeconds = 1.5f;
 
     /// <summary>True if the password book has a password for the title (a plaque join needs one, T5c).</summary>
     internal static bool HasPassword(string title) => _passwords.Get(title).Length > 0;
@@ -160,8 +162,13 @@ internal static class SaveSwitch
         if (!SavePlaques.Enabled || local?.sleeper == null || local.sitter == null) return;
         // A save can resume with the player on a seat in front of a plaque. Thus a plaque starts a switch only after the
         // player stood one time in this gameplay (operator, 2026-11-29).
-        if (local != _plaquePlayer) { _plaquePlayer = local; _plaqueStood = false; }
-        _plaqueStood |= !local.sitter.isSittingLocal;
+        // The restore of the save sits the player during the game start, after a short time of standing (measured
+        // 2026-11-29: WaitView at 204.4 s, the seat at 205 s). Thus only a stand after the game start counts.
+        // A stand must also last 1.5 s: the restore can come with no game start (AutoHost), after 0.6 s of standing.
+        if (local != _plaquePlayer || GameStart.Active) { _plaquePlayer = local; _plaqueStood = false; _standSince = -1f; }
+        else if (local.sitter.isSittingLocal) _standSince = -1f;
+        else if (_standSince < 0f) _standSince = Time.time;
+        else if (Time.time - _standSince >= StandSeconds) _plaqueStood = true;
         SavePlaque plaque = local.sitter.isSittingLocal && _plaqueStood ? SavePlaques.LookedAt(local) : null;
         if (plaque?.CanSwitch != true) plaque = null;
         SetTimeout(local.sleeper, plaque != null, PlaqueSleepSeconds);

@@ -664,6 +664,19 @@ These items are not in the scope: the join at start, the session history walk an
       Result (2026-11-29, HFENDULEAM flat screen, KITSUBITO host of `aoieu`): the `aoieu` plaque
       showed "WITH: nvseron". The switch text faded in and showed "now loading...". The guard of
       the resumed seat has no game test (the test aid stands up before it sits).
+      Revision 5, from the operator review (2026-11-29):
+      - Bug: the guard of the resumed seat did not work. The operator went from `ModTests` to
+        `test` and the switch to `aoieu` started at once. The log shows why: the restore of the
+        save sits the player during the game start, after 0.6 s of standing (WaitView at
+        204.4 s, the seat at 205 s), and that short stand counted. Now a stand counts only after
+        the game start, and only if it lasts 1.5 s.
+      - The switch text has two lines with their own fades: the top line fades in after 0.5 s.
+        The bottom line fades in 3 s after the top line starts, and at that time the top line
+        fades out. Each fade is 2 s.
+      Result (2026-11-29, HFENDULEAM flat screen, the saves of the operator): `test` resumed with
+      the player on the seat in front of the `aoieu` plaque, and no switch started in 20 s. A
+      stand, a sit and a look at a plaque still started a switch. The screenshots show the two
+      line fades.
    4. Plan the photo (rule 8) after T5c.
 
 ## Test
