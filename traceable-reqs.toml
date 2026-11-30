@@ -97,5 +97,5 @@ required_stages = ["doc", "impl", "unit"]
 
 [[requirements]]
 id = "REQ-HINT-SIGNS"
-title = "The host writes the hints for the new: and goto: commands on two signs in the start area. The goto: hint shows the title and the session ID of the current session. The mod does not change a sign that shows the note of a player (#15)"
+title = "Two plaques in the part of the start area that a new player can walk to show the hints for the new: and goto: commands. The goto: plaque shows the title and the session ID of the current session. Only the players with the mod see the plaques (#15)"
 required_stages = ["doc", "impl", "unit"]

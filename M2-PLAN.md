@@ -453,20 +453,36 @@ These items are not in the scope: the join at start, the session history walk an
    - The left sign shows a note of the game ("If you're heading out alone, consider leaving a
      note."). The center sign and the right sign are empty.
    - The world has one more writable sign (`SpareSignProp`), far from the start area.
-   Design (2026-11-29):
-   - The host writes the `new:` hint on the center sign and the `goto:` hint on the right sign
-     (`HintSigns`, every 2 s). These are the signs of the game, thus all players see the hints,
-     also players with no mod. No new 3D asset is necessary.
-   - The `goto:` hint shows the save title and the session ID (`CurrentLobbyCode`). The ID
-     comes some seconds after the host starts, thus the hint changes then.
-   - The mod writes on a sign only if the sign is empty or shows an old hint (Core `SignHint`,
-     unit tests). A note of a player stays. The left sign does not change.
-   - Config: `Switch.HintSigns` (default true). Test aid: `Spike.LookAtSigns`.
-   Result (2026-11-29, HFENDULEAM, flat screen, `Spike.AutoHost` true, save `test`): the host
-   wrote the two hints in the first check. The `goto:` hint had the title and the ID
-   (`"test"`, `BSLNBK`). A screenshot showed the three signs: the note of the game, then the two
-   hints. The text fits on each sign. The log has no exceptions. The operator must examine the
-   signs and do the acceptance test of #15.
+   First design (2026-11-29, commit 67b4824): the host wrote the hints on the center sign and the
+   right sign of the notice board. The operator did not accept it:
+   - A large closed wall is between the notice board and the start area. The wall opens one to
+     two hours into the game. Thus a new player does not see the board.
+   - The hints are only for players with the mod. They confuse players with no mod.
+   Thus the operator marked the new positions with the test aid `Spike.SignMarker` (F8 logs the
+   hand, the camera, and the surface in the center of the view):
+   - Mark 1: under the red rail above the start area, at (-217.44, 44.10, -527.46). A pendant lamp
+     of the game hangs from this rail (`TeachingLighting_rail`, `Light_PendantLamp (1)`).
+   - Mark 2: the center of the `goto:` plaque, on the wall `Spawn_Wall_Tall` at
+     (-213.97, 33.57, -525.11). The wall faces (-0.75, 0, 0.66). The `new:` plaque is above it.
+     The pegboards of T5 go to the right of the plaques.
+   Design (2026-11-29, second round):
+   - The teaching area has fineprint plaques (`Fineprint_*`: a board and a text, no network
+     parts). The mod copies `Fineprint_Controls` (0.55 m x 0.5 m) for the `new:` hint and
+     `Fineprint_Objects` (0.55 m x 1 m) for the `goto:` hint. It removes `LocalizedText` from
+     the copies. If it does not, the game puts its own text back.
+   - The mod copies the lamp at mark 1. The lamp keeps its height. The parent of the lamp turns
+     around the center of the round rail, thus the copy goes under the rail root.
+   - The copies are local objects. Only the players with the mod see them. Each player with the
+     mod sees the title and the session ID of the current session (`HintSigns`, every 2 s). A
+     client reads the title from the joined lobby.
+   - The text copies the format of the fineprint plaques (Core `SignHint`, unit tests).
+   - Config: `Switch.HintSigns` (default true). Test aids: `Spike.SignMarker`,
+     `Spike.LookAtSigns` (3 m in front of the plaques, then 12 m).
+   Result (2026-11-29, HFENDULEAM, flat screen, `Spike.AutoHost` true, save `test`): the two
+   plaques were on the wall at mark 2, with the `new:` plaque above the `goto:` plaque. The
+   `goto:` plaque showed `test` and the ID `E5S39K`. From 12 m, the lamp copy hung above the
+   plaques. The log has no exceptions. The operator must examine the plaques and the lamp and
+   do the acceptance test of #15.
 5. **T5 — save picker (#9).** Plan it after T4. For the photo, the frame capture is necessary
    (rule 10).
 

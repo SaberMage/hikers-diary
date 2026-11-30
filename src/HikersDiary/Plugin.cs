@@ -69,6 +69,8 @@ public sealed class Plugin : BasePlugin
             "Host only: write the hints for the new: and goto: commands on the empty signs of the notice board in the start area (#15).").Value;
         HintSigns.LookAtSigns = Config.Bind("Spike", "LookAtSigns", false,
             "Test aid for T4 (#15): 10 s after the gameplay starts, stand in front of the notice board in the start area.").Value;
+        SignMarker.Enabled = Config.Bind("Spike", "SignMarker", false,
+            "Test aid for T4 (#15): F8 logs the hand, the camera and the surface in the center of the view.").Value;
         ClassInjector.RegisterTypeInIl2Cpp<DiaryHost>();
         var driver = new GameObject("HikersDiary") { hideFlags = HideFlags.HideAndDontSave };
         Object.DontDestroyOnLoad(driver);
