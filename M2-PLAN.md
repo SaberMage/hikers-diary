@@ -651,6 +651,19 @@ These items are not in the scope: the join at start, the session history walk an
       `aoieu`. As a client, its plaque showed "You are here" and the two hikers. When the game
       on KITSUBITO stopped, the plaque showed "SESSION ENDED" 2 s later. The discs show the
       colors with the world light.
+      Revision 4, from the operator review (2026-11-29):
+      - The explainer title is "GAME WALL".
+      - A save can resume with the player on a seat in front of a plaque. Thus a plaque starts a
+        switch only after the local player stood one time in this gameplay.
+      - The switch text shows 0.5 s after the cover starts and fades in in 2 s. The second line is
+        "<title>" now loading...
+      - A live plaque has the line "WITH: <names>" after "LIVE NOW". The label and the ", "
+        between the names come from the JOIN GAME cards of the game (`GameSlotCard_Join`, text
+        `HostedBy` = "WITH:", key `MENUJOIN_HOSTEDBY`). The names are `BigWalkLobbyData.userName`
+        of each friend presence with the code of the session (one session for each code).
+      Result (2026-11-29, HFENDULEAM flat screen, KITSUBITO host of `aoieu`): the `aoieu` plaque
+      showed "WITH: nvseron". The switch text faded in and showed "now loading...". The guard of
+      the resumed seat has no game test (the test aid stands up before it sits).
    4. Plan the photo (rule 8) after T5c.
 
 ## Test

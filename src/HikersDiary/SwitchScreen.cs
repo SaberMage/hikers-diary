@@ -31,6 +31,9 @@ internal static class SwitchScreen
     private static string _failLine = "";
     private static string _failText;
     private static float _failAt = -1f, _failInAt = -1f;
+    // The text of a switch shows 0.5 s after the cover starts, and fades in in 2 s (operator, 2026-11-29).
+    private const float TextDelaySeconds = 0.5f, TextInSeconds = 2f;
+    private static float _shownAt;
     private static AudioSource _sfx;
     private static AudioClip _failClip;
     private static readonly List<(AudioBus bus, float volume)> _buses = new();
@@ -101,6 +104,8 @@ internal static class SwitchScreen
         _text.color = Color.white;
         _text.alignment = TextAlignmentOptions.Center;
         _text.raycastTarget = false;
+        _text.alpha = 0f;
+        _shownAt = Time.time;
         SetTarget(newTitle);
 
         FindGameBuses();
@@ -119,7 +124,7 @@ internal static class SwitchScreen
     {
         if (_text == null) return;
         if (_failAt >= 0f) _failText = $"{_failLine}\nReturning to \"{newTitle}\"...";
-        else _text.text = $"Farewell, \"{_old}\"~\n\"{newTitle}\" is loading.";
+        else _text.text = $"Farewell, \"{_old}\"~\n\"{newTitle}\" now loading...";
     }
 
     /// <summary>A join failed: play the disconnection sound, and change the text (see <see cref="Step"/>).</summary>
@@ -137,8 +142,13 @@ internal static class SwitchScreen
     /// <summary>Call it in each frame: after a failed join, the old text fades out, then the new text fades in.</summary>
     internal static void Step()
     {
-        if (_text == null || _failAt < 0f) return;
+        if (_text == null) return;
         float now = Time.time;
+        if (_failAt < 0f)
+        {
+            _text.alpha = Mathf.Clamp01((now - _shownAt - TextDelaySeconds) / TextInSeconds);
+            return;
+        }
         if (now - _failAt < TextFadeSeconds || _failText == null)
         {
             _text.alpha = Mathf.Clamp01(1f - (now - _failAt) / TextFadeSeconds);

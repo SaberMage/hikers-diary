@@ -53,6 +53,8 @@ internal static class SaveSwitch
     private static int _lookup;
     private static PasswordBook _passwords = new();
     private static bool _plaqueJoin; // a join from a plaque: a failed join never loads the local copy (T5c)
+    private static PlayerCharacter _plaquePlayer;
+    private static bool _plaqueStood; // the local player stood one time in this gameplay
 
     /// <summary>True if the password book has a password for the title (a plaque join needs one, T5c).</summary>
     internal static bool HasPassword(string title) => _passwords.Get(title).Length > 0;
@@ -156,7 +158,11 @@ internal static class SaveSwitch
     private static void PlaqueStep(PlayerCharacter local)
     {
         if (!SavePlaques.Enabled || local?.sleeper == null || local.sitter == null) return;
-        SavePlaque plaque = local.sitter.isSittingLocal ? SavePlaques.LookedAt(local) : null;
+        // A save can resume with the player on a seat in front of a plaque. Thus a plaque starts a switch only after the
+        // player stood one time in this gameplay (operator, 2026-11-29).
+        if (local != _plaquePlayer) { _plaquePlayer = local; _plaqueStood = false; }
+        _plaqueStood |= !local.sitter.isSittingLocal;
+        SavePlaque plaque = local.sitter.isSittingLocal && _plaqueStood ? SavePlaques.LookedAt(local) : null;
         if (plaque?.CanSwitch != true) plaque = null;
         SetTimeout(local.sleeper, plaque != null, PlaqueSleepSeconds);
         if (plaque == null || !local.sleeper.combinedIsSleeping) return;
@@ -203,9 +209,16 @@ internal static class SaveSwitch
         try
         {
             var lobbies = FriendGamePresenceManager.Presence?.CurrentLobbies?.TryCast<Il2CppSystem.Collections.Generic.List<BigWalkLobbyData>>();
+            // One entry for each friend in a session: one session for each code, with the names of its friends (T5c).
             for (int i = 0; lobbies != null && i < lobbies.Count; i++)
-                if (!string.IsNullOrEmpty(lobbies[i].lobbyCode) && !string.IsNullOrEmpty(lobbies[i].roomName))
-                    list.Add(new FriendSession(lobbies[i].lobbyCode, lobbies[i].roomName));
+            {
+                BigWalkLobbyData l = lobbies[i];
+                if (string.IsNullOrEmpty(l.lobbyCode) || string.IsNullOrEmpty(l.roomName)) continue;
+                string name = l.userName ?? "";
+                int at = list.FindIndex(s => string.Equals(s.Code, l.lobbyCode, System.StringComparison.OrdinalIgnoreCase));
+                if (at < 0) list.Add(new FriendSession(l.lobbyCode, l.roomName, name));
+                else if (name.Length > 0) list[at] = list[at] with { Players = list[at].Players.Length > 0 ? $"{list[at].Players}, {name}" : name };
+            }
         }
         catch (System.Exception e) { Plugin.Logger.LogWarning($"Diary: no friend sessions: {e.Message}"); }
         return list;

@@ -76,7 +76,9 @@ public class PlaqueListTests
         Assert.Contains("Played 2026-05-01", t);
         Assert.DoesNotContain("Sit, look here", t); // the explainer plaque says it (operator, 2026-11-29)
         Assert.Contains("LIVE NOW", PlaqueList.Text(p with { Code = "AB12CD" }));
+        Assert.Contains("LIVE NOW\nWITH: Ann, Bo", PlaqueList.Text(p with { Code = "AB12CD", Players = "Ann, Bo" }));
+        Assert.DoesNotContain("WITH:", PlaqueList.Text(p with { Players = "Ann" })); // only a live session
         Assert.Contains("You are here", PlaqueList.Text(p with { Current = true }));
-        Assert.StartsWith("<b><u>SESSIONS WALL</u></b>", PlaqueList.Explainer);
+        Assert.StartsWith("<b><u>GAME WALL</u></b>", PlaqueList.Explainer);
     }
 }

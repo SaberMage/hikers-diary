@@ -5,7 +5,8 @@ namespace HikersDiary.Core;
 public enum TargetKind { None, Ambiguous, Local, Join }
 
 /// <summary>A friend session: the join code and the save title of the host.</summary>
-public sealed record FriendSession(string Code, string Title);
+/// <summary>A friend session. <see cref="Players"/> are the names of the friends in it, with ", " between them.</summary>
+public sealed record FriendSession(string Code, string Title, string Players = "");
 
 /// <summary>
 /// The target of a <c>goto:</c> command (#14, T3d): a friend session, a local save or a session ID.

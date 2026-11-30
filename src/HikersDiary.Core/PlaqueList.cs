@@ -9,7 +9,7 @@ public sealed record LocalSave(string Uid, string Title, DateTime? LastPlayed, I
 /// <see cref="Ended"/> is a friend session that went offline, with no local copy.
 /// </summary>
 public sealed record SavePlaque(string Title, string? Uid, string? Code, DateTime? LastPlayed, IReadOnlyList<int[]> Hikers,
-    bool Current, bool HasPassword = true, bool Ended = false)
+    bool Current, bool HasPassword = true, bool Ended = false, string Players = "")
 {
     /// <summary>A player can switch to this plaque: not the current session, not ended, and a join needs a password.</summary>
     public bool CanSwitch => !Current && !Ended && (Code == null || HasPassword);
@@ -21,7 +21,7 @@ public static class PlaqueList
 {
     /// <summary>The text of the explainer plaque at the left of the grid (the operator wrote it, 2026-11-29).</summary>
     public const string Explainer =
-        "<b><u>SESSIONS WALL</u></b>\nEach plaque to the right is one existing game.\n\nTo join one, sit down and look at it for 3 seconds.";
+        "<b><u>GAME WALL</u></b>\nEach plaque to the right is one existing game.\n\nTo join one, sit down and look at it for 3 seconds.";
 
     /// <summary>
     /// The friend sessions first, in the order that the player first saw them (<paramref name="seen"/>), then the
@@ -45,7 +45,7 @@ public static class PlaqueList
                 bool current = copyCurrent || string.Equals(f.Code, currentCode, StringComparison.OrdinalIgnoreCase) ||
                     (currentTitle != null && Same(f.Title, currentTitle));
                 list.Add(new SavePlaque(f.Title, copy?.Uid, f.Code.ToUpperInvariant(), copy?.LastPlayed, copy?.Hikers ?? Array.Empty<int[]>(),
-                    current, hasPassword(f.Title)));
+                    current, hasPassword(f.Title), Players: f.Players));
             }
             else if (copy != null) list.Add(new SavePlaque(copy.Title, copy.Uid, null, copy.LastPlayed, copy.Hikers, copyCurrent));
             else list.Add(new SavePlaque(f.Title, null, null, null, Array.Empty<int[]>(), false, Ended: true));
@@ -59,6 +59,8 @@ public static class PlaqueList
     public static string Text(SavePlaque p)
     {
         string when = p.Ended ? "SESSION ENDED" : p.Code != null ? "LIVE NOW" : p.LastPlayed is DateTime d ? $"Played {d:yyyy-MM-dd}" : "Not played";
+        // The friend names, with the label of the JOIN GAME cards of the game ("WITH:", key MENUJOIN_HOSTEDBY).
+        if (p.Code != null && p.Players.Length > 0) when += $"\nWITH: {p.Players}";
         string act = p.Current ? "<b>You are here</b>" :
             p.Ended ? "" :
             p.Code != null && !p.HasPassword ? "Missing password. Use the '<b>goto: Title, password</b>' command." : "";

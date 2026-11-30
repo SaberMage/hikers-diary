@@ -44,6 +44,17 @@ internal static class SignMarker
 
     private static void DumpTeaching()
     {
+        // T5c (#9): the texts of the friend cards of the JOIN GAME screen (the label of the player names).
+        foreach (JoinFriendCard card in Resources.FindObjectsOfTypeAll<JoinFriendCard>())
+        {
+            foreach (var t in card.GetComponentsInChildren<TMPro.TMP_Text>(true))
+            {
+                LocalizedText lt = t.GetComponent<LocalizedText>();
+                Plugin.Logger.LogInfo($"SignMarker: JOINCARD '{card.name}' text '{t.name}' = '{t.text}' key '{lt?.key}' raw '{lt?.rawValue}'");
+            }
+            break;
+        }
+
         // T5b (#9): is a peg tile a scene object or a prefab, and how do the pegboard homes get their tickets.
         static string Ref(SeaShell.ShellReference r) => $"(netId {r.netId} ticket {r.ticket} index {r.index})";
         Prop tile = null;

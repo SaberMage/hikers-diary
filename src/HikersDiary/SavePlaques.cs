@@ -325,6 +325,7 @@ internal static class SavePlaques
             Vector3 at = go.position + HintSigns.WallNormal * 1.5f;
             // The floor under the point: the first hit down from 0.5 m above the plaque center.
             if (Physics.Raycast(at + Vector3.up * 0.5f, Vector3.down, out RaycastHit floor, 5f, ~0, QueryTriggerInteraction.Ignore)) at.y = floor.point.y;
+            if (p.sitter.isSittingLocal) p.sitter.SetSittingLocal(false); // a resumed seat: stand up first, as a player does
             p.grease.Teleport(at, Quaternion.LookRotation(-HintSigns.WallNormal));
             Aim(p, go.position);
             Plugin.Logger.LogInfo($"Diary: test aid stands in front of the save plaque {TestPlaque} '{_shown[TestPlaque].Plaque.Title}'.");
