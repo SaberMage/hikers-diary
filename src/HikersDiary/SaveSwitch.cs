@@ -42,7 +42,7 @@ internal static class SaveSwitch
         if (_wakeCheckAt < 0f || Time.time < _wakeCheckAt) return;
         _wakeCheckAt = -1f;
         PlayerCharacter p = DiaryHost.LocalPlayer();
-        Plugin.Logger.LogInfo($"Diary: switch after the wake: sit {p?.sitter?.isSittingLocal}, sleep {p?.sleeper?.combinedIsSleeping}, timeout {p?.sleeper?.timeTilSleep}.");
+        Plugin.Logger.LogInfo($"Diary: switch after the wake: sit {Seated(p)}, sleep {p?.sleeper?.combinedIsSleeping}, timeout {p?.sleeper?.timeTilSleep}.");
     }
 
     // A goto: command to a session (T3d): the target, and the result of the lobby check (null = no result yet).
@@ -92,7 +92,7 @@ internal static class SaveSwitch
         if (local == null || local.sleeper == null || local.sitter == null) return;
 
         float now = Time.time;
-        bool sitting = local.sitter.isSittingLocal, sleeping = local.sleeper.combinedIsSleeping;
+        bool sitting = Seated(local), sleeping = local.sleeper.combinedIsSleeping;
         string state = $"sit {sitting} sleep {sleeping}";
         if (state != _lastState) Plugin.Logger.LogInfo($"Diary: switch {_seq.Phase}: {_lastState = state} at {now:0.00} s.");
 
@@ -154,6 +154,14 @@ internal static class SaveSwitch
         return true;
     }
 
+    /// <summary>
+    /// The player sits: on the ground (the sit key, <c>PlayerSitter.isSittingLocal</c>) or in a seat of the game (a
+    /// <c>PlayerPose</c>: it sets <c>PlayerPoser.currentPose</c>, not <c>isSittingLocal</c>).
+    /// </summary>
+    // [impl->REQ-SAVE-SWITCH]
+    internal static bool Seated(PlayerCharacter p) =>
+        p != null && ((p.sitter != null && p.sitter.isSittingLocal) || p.poser?.currentPose != null);
+
     // A player who sits and looks at a save plaque gets a short sleep timeout. At the start of the sleep, the switch
     // to the session of the plaque starts.
     // [impl->REQ-SAVE-PLAQUES]
@@ -166,10 +174,10 @@ internal static class SaveSwitch
         // 2026-11-29: WaitView at 204.4 s, the seat at 205 s). Thus only a stand after the game start counts.
         // A stand must also last 1.5 s: the restore can come with no game start (AutoHost), after 0.6 s of standing.
         if (local != _plaquePlayer || GameStart.Active) { _plaquePlayer = local; _plaqueStood = false; _standSince = -1f; }
-        else if (local.sitter.isSittingLocal) _standSince = -1f;
+        else if (Seated(local)) _standSince = -1f;
         else if (_standSince < 0f) _standSince = Time.time;
         else if (Time.time - _standSince >= StandSeconds) _plaqueStood = true;
-        SavePlaque plaque = local.sitter.isSittingLocal && _plaqueStood ? SavePlaques.LookedAt(local) : null;
+        SavePlaque plaque = Seated(local) && _plaqueStood ? SavePlaques.LookedAt(local) : null;
         if (plaque?.CanSwitch != true) plaque = null;
         SetTimeout(local.sleeper, plaque != null, PlaqueSleepSeconds);
         if (plaque == null || !local.sleeper.combinedIsSleeping) return;
@@ -328,7 +336,8 @@ internal static class SaveSwitch
         GameStart.HoldSwitchInput(false);
         SetTimeout(local.sleeper, false);
         local.sleeper.RecordAction();
-        local.sitter.SetSittingLocal(false);
+        if (local.poser?.currentPose != null) local.poser.ExitPose();
+        else local.sitter.SetSittingLocal(false);
         _wakeCheckAt = Time.time + 1f;
     }
 
@@ -429,20 +438,61 @@ internal static class SaveSwitch
     private static void TestStep()
     {
         string[] cmds = (TestCommand ?? "").Split(" | ");
-        if (string.IsNullOrEmpty(TestCommand) || _testSent >= cmds.Length) return;
+        if (string.IsNullOrEmpty(TestCommand) || (_testSent >= cmds.Length && _sitAt < 0f)) return;
         PlayerCharacter local = DiaryHost.LocalPlayer();
         if (local == null || GameStart.Active) { _playAt = -1f; return; }
         if (_playAt < 0f) { _playAt = Time.time; return; }
         if (Time.time - _playAt < 10f || TextChatInput.instance == null || local.texter == null || local.sitter == null) return;
         if (local == _testPlayer) return; // one command for each gameplay: wait for the player of the next session
-        _testPlayer = local;
+        // #20: first the sit (TestSit "ground": the sit key, "seat": the nearest seat of the game), then the command 1.5 s
+        // later. "stand": the command while the player stands, then the sit 3 s later (the switch must not start).
+        if (_sendAt < 0f)
+        {
+            _sendAt = Time.time + (TestSit == "stand" ? 0f : 1.5f);
+            if (TestSit != "stand") TestSitDown(local);
+            return;
+        }
+        if (Time.time < _sendAt) return;
+        if (_sitAt > 0f)
+        {
+            if (Time.time < _sitAt) return;
+            _sitAt = -1f;
+            TestSitDown(local);
+            _testPlayer = local;
+            _sendAt = -1f;
+            return;
+        }
         string cmd = cmds[_testSent++];
         TextChatInput.instance.OpenInput();
         local.texter.isPlayerTextChatting = true;
         TextChatInput.instance.inputField.text = cmd;
-        Plugin.Logger.LogInfo($"Diary: test aid sends '{cmd}' and sits.");
+        Plugin.Logger.LogInfo($"Diary: test aid sends '{cmd}' ({TestSit}, seated {Seated(local)}).");
         local.texter.TrySendTextChat();
+        if (TestSit == "stand") { _sitAt = Time.time + 3f; return; }
+        _testPlayer = local;
+        _sendAt = -1f;
+    }
+
+    internal static string TestSit = "ground";
+    private static float _sendAt = -1f, _sitAt = -1f;
+
+    private static void TestSitDown(PlayerCharacter local)
+    {
+        if (TestSit == "seat")
+        {
+            PlayerPose best = null;
+            float d = float.MaxValue;
+            foreach (PlayerPose pose in Object.FindObjectsOfType<PlayerPose>())
+            {
+                float x = (pose.transform.position - local.transform.position).sqrMagnitude;
+                if (x < d && local.poser.PoseIsSafe(pose)) { d = x; best = pose; }
+            }
+            if (best != null) local.poser.EnterPose(best);
+            Plugin.Logger.LogInfo($"Diary: test aid enters the seat '{(best != null ? best.name : "none")}' at {Mathf.Sqrt(d):F1} m: seated {Seated(local)}, pose {local.poser.currentPose?.name}.");
+            return;
+        }
         if (!local.sitter.isSittingLocal) local.sitter.SetSittingLocal(true); // a sit of a sitting player is an action: it ends the sleep
+        Plugin.Logger.LogInfo($"Diary: test aid sits on the ground.");
     }
 }
 
@@ -459,9 +509,15 @@ internal static class SaveSwitchPatches
         List<string> titles = SwitchTarget.ChatTitles(SaveSwitch.Titles(saves), SaveSwitch.Friends());
         ChatCommand cmd = ChatCommand.Parse(text, titles);
         if (cmd == null) return true;
-        // The cancel of the game closes the input. The game does not send the message (T3b).
+        // The cancel of the game closes the input. The game does not send the message (T3b): the text can have a password.
         __instance.TextChatCancel();
         TextChatInput.instance.inputField.text = "";
+        // A command from a player who stands has no effect. It does not wait for the next sit.
+        if (!SaveSwitch.Seated(DiaryHost.LocalPlayer()))
+        {
+            Plugin.Logger.LogWarning($"Diary: switch command not done: the player stands. Sit first.");
+            return false;
+        }
         SaveSwitch.Arm(cmd);
         return false;
     }

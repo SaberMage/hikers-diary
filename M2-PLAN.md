@@ -679,6 +679,15 @@ These items are not in the scope: the join at start, the session history walk an
       line fades.
       The operator accepted the game wall (2026-11-29, revision 6).
    4. The photo (rule 8) is Request #19 (backlog).
+6. **#20 — bugfix of the save switch (`REQ-SAVE-SWITCH`).** The operator found two bugs
+   (2026-11-29). A command from a player who stands waited for the next sit. A seat of the game
+   (`PlayerPose`) did not start the switch, because the mod read only
+   `PlayerSitter.isSittingLocal`, and a seat sets `PlayerPoser.currentPose`. Now
+   `SaveSwitch.Seated` reads both. A command from a player who stands has no effect (the mod
+   still keeps the text out of the chat). The test aid `Spike.SwitchSit` sits on the ground,
+   enters the nearest seat, or sends the command while the player stands.
+   Result (2026-11-29, HFENDULEAM, flat screen): `ground` and `seat` started the switch. With
+   `stand`, the mod refused the command, and the sit 3 s later started no switch.
 
 ## Test
 
