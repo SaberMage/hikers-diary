@@ -74,14 +74,15 @@ internal static class HintSigns
         _new.GetComponentInChildren<TMP_Text>().text = SignHint.New();
         if (lamp != null && _lamp == null)
         {
-            // The copy keeps the gap between the lamp and the rail. The parent of the lamp turns, thus the copy is under
-            // the rail root.
-            float gap = Up(lamp.position, out float railThere) ? railThere - lamp.position.y : 1.2f;
+            // The top of the hinge touches the bottom of the rail tube (the point that the operator marked). The parent of
+            // the lamp turns, thus the copy is under the rail root.
             float railHere = Up(new Vector3(LampAt.x, LampAt.y - 3f, LampAt.z), out float r) ? r : LampAt.y;
-            Vector3 lampAt = new(LampAt.x, railHere - gap, LampAt.z);
-            _lamp = Object.Instantiate(lamp.gameObject, lampAt, lamp.rotation, rail);
+            _lamp = Object.Instantiate(lamp.gameObject, new Vector3(LampAt.x, railHere - 1f, LampAt.z), lamp.rotation, rail);
             Aim(_lamp.transform);
-            Plugin.Logger.LogInfo($"Diary: flood light gap {gap:F2} m (original rail {railThere:F2}), rail here {railHere:F2}.");
+            MeshRenderer hinge = _lamp.transform.Find("Spotlight_Hinge")?.GetComponent<MeshRenderer>();
+            if (hinge != null) _lamp.transform.position += Vector3.up * (railHere + 0.02f - hinge.bounds.max.y);
+            Aim(_lamp.transform);
+            Plugin.Logger.LogInfo($"Diary: flood light rail {railHere:F2}, hinge top {(hinge == null ? -1f : hinge.bounds.max.y):F2}, light at {_lamp.transform.position}.");
             _lamp.name = "HikersDiary lamp";
         }
         Plugin.Logger.LogInfo($"Diary: hint plaques at {_goto.transform.position} and {_new.transform.position}, flood light {(_lamp == null ? "not found" : _lamp.transform.position.ToString())}.");

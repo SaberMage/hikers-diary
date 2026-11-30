@@ -501,6 +501,10 @@ These items are not in the scope: the join at start, the session history walk an
    down. The target is 1 m to the right of the plaques, at the place of the pegboards. Result
    (HFENDULEAM): the light points at the target. In daylight, the screenshots do not show the
    light on the plaques. The operator must examine the light at night.
+   The operator found that the light is strong enough and the lit area is correct, but the fixture
+   was too low (the measure of the rail above the original flood light found no rail, thus the gap
+   was a default of 1.2 m). Now the mod moves the copy up until the top of the hinge mesh touches
+   the bottom of the rail tube, then aims the head again. The operator accepted it (2026-11-29).
 5. **T5 — save picker (#9).** Plan it after T4. For the photo, the frame capture is necessary
    (rule 10).
 
