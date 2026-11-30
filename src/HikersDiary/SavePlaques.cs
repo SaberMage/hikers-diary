@@ -4,13 +4,14 @@ using HikersDiary.Core;
 using Mirror;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace HikersDiary;
 
 /// <summary>
-/// The save plaques (#9, T5c): a grid of copies of the hint plaque, to the right of the hint plaques. There is one
-/// plaque for each local save and each live friend session. A player sits and looks at the front of a plaque. The
+/// The save plaques (#9, T5c): an explainer plaque and a grid of copies of the hint plaque, to the right of the hint
+/// plaques. There is one plaque for each local save and each friend session of this gameplay. A player sits and looks at the front of a plaque. The
 /// sleep timeout becomes short, and when the player sleeps, <see cref="SaveSwitch"/> goes to the session of the plaque.
 /// The copies are local objects: only the players with the mod see them.
 /// </summary>
@@ -21,13 +22,17 @@ internal static class SavePlaques
     internal static int TestPlaque = -1; // test aid: 10 s after the gameplay starts, sit in front of this plaque
 
     private const int Columns = 6; // ponytail: a fixed grid of 2 x 6, add pages when a player has more saves
-    private const float Pitch = 1.1f; // the distance between the centers of two columns (the plaque is 1 m wide)
-    private const float FirstColumn = 1.1f; // the first column is one pitch to the right of the hint plaques
+    private const float Margin = 0.1f; // the margin between the two hint plaques
+    private const float Explainer = 1.1f; // the explainer plaque is 1.1 m to the right of the hint plaques
     private const float LookDistance = 4f;
+    private const float Stamp = 50f; // the diameter of one paper circle, in mm
+    private const float Inset = 0.03f; // the stamps start 3 cm from the right and bottom edges
 
     private static readonly Vector3 Right = Vector3.Cross(HintSigns.WallNormal, Vector3.up).normalized;
     private static readonly List<(GameObject Go, SavePlaque Plaque)> _shown = new();
+    private static GameObject _explainer;
     private static readonly Dictionary<string, IReadOnlyList<int[]>> _hikers = new(); // by save uid, for one session
+    private static readonly List<FriendSession> _seen = new(); // the friend sessions of this gameplay, in the order seen
     private static string _key = "";
     private static float _next;
     private static float _testAt = -1f;
@@ -38,7 +43,7 @@ internal static class SavePlaques
     {
         if (!Enabled) return;
         PlayerCharacter local = DiaryHost.LocalPlayer();
-        if (local == null) { Clear(); _hikers.Clear(); _testAt = -1f; return; }
+        if (local == null) { Clear(); _hikers.Clear(); _seen.Clear(); _testAt = -1f; return; }
         if (Time.time >= _next)
         {
             _next = Time.time + 5f;
@@ -66,11 +71,22 @@ internal static class SavePlaques
         var locals = new List<LocalSave>();
         for (int i = 0; saves != null && i < saves.Count; i++)
             locals.Add(new LocalSave(saves[i].filenameUid, saves[i].slotName, LastPlayed(saves[i]), Hikers(saves[i].filenameUid)));
-        string currentUid = NetworkServer.active ? SaveManager.instance?.currentData?.filenameUid : null;
-        string currentCode = NetworkServer.active ? null : EOSPrivateLobbyManager.Instance?.CurrentLobbyCode;
-        List<SavePlaque> list = PlaqueList.Build(locals, SaveSwitch.Friends(), currentUid, currentCode, 2 * Columns);
-        string key = string.Join("|", list.ConvertAll(p => $"{p.Title}/{p.Uid}/{p.Code}/{p.LastPlayed}/{p.Hikers.Count}/{p.Current}"));
-        if (HintSigns.GotoPlaque == null || (key == _key && (_shown.Count == 0 || _shown[0].Go != null))) return;
+        List<FriendSession> live = SaveSwitch.Friends();
+        foreach (FriendSession f in live)
+        {
+            // A session keeps its place. A new session with the title of a seen session (a new code) takes its place.
+            int i = _seen.FindIndex(x => string.Equals(x.Title.Trim(), f.Title.Trim(), System.StringComparison.OrdinalIgnoreCase));
+            if (i >= 0) _seen[i] = f;
+            else _seen.Add(f);
+        }
+        bool host = NetworkServer.active;
+        string currentUid = host ? SaveManager.instance?.currentData?.filenameUid : null;
+        string currentCode = host ? null : EOSPrivateLobbyManager.Instance?.CurrentLobbyCode;
+        string currentTitle = host ? null : EOSPrivateLobbyManager.Instance?.GetJoinedLobbyInfo()?.worldName;
+        List<SavePlaque> list = PlaqueList.Build(locals, _seen, live.ConvertAll(f => f.Code), SaveSwitch.HasPassword,
+            currentUid, currentCode, currentTitle, 2 * Columns);
+        string key = string.Join("|", list.ConvertAll(p => $"{p.Title}/{p.Uid}/{p.Code}/{p.LastPlayed}/{p.Hikers.Count}/{p.Current}/{p.HasPassword}/{p.Ended}"));
+        if (HintSigns.GotoPlaque == null || (key == _key && _explainer != null)) return;
         Clear();
         _key = key;
         Build(list);
@@ -82,21 +98,108 @@ internal static class SavePlaques
         Transform template = HintSigns.GotoPlaque?.transform;
         if (template == null) return;
         Quaternion rot = Quaternion.LookRotation(-HintSigns.WallNormal);
-        Vector3 bottom = HintSigns.GotoAt + HintSigns.WallNormal * 0.03f + Right * FirstColumn;
-        Vector3 up = Vector3.up * (HintSigns.Height(template) + 0.1f);
-        string[] hex = Palette();
-        string Hex(int c) => c >= 0 && c < hex.Length ? hex[c] : null;
+        MeshRenderer tb = template.Find("board")?.GetComponent<MeshRenderer>();
+        Bounds b = tb != null ? tb.bounds : new Bounds(template.position, new Vector3(0.4f, 1f, 0.4f));
+        float h = b.size.y;
+        float w = Width(tb);
+        Vector3 wall = HintSigns.GotoAt + HintSigns.WallNormal * 0.03f;
+        Vector3 top = Vector3.up * (h + Margin); // the row of the upper hint plaque
+        _explainer = HintSigns.Copy(template, wall + Right * Explainer + top, rot, "HikersDiary sessions wall plaque");
+        _explainer.GetComponentInChildren<TMP_Text>().text = PlaqueList.Explainer;
+        // The first column: its left edge is at the right edge of the second plaque of the first grid (2 x 1.1 m).
+        // The first row is half a plaque lower than the upper hint plaque.
+        Vector3 first = wall + Right * (2f * Explainer + w) + top - Vector3.up * (h / 2f);
+        var paper = Paper();
         for (int i = 0; i < list.Count; i++)
         {
-            // The newest plaques are in the top row, from the left.
-            Vector3 at = bottom + Right * (Pitch * (i % Columns)) + (i < Columns ? up : Vector3.zero);
+            // The first row fills first, from the left. The second row is above it.
+            Vector3 at = first + Right * ((w + Margin) * (i % Columns)) + (i < Columns ? Vector3.zero : Vector3.up * (h + Margin));
             GameObject go = HintSigns.Copy(template, at, rot, $"HikersDiary save plaque {i}");
             if (go.GetComponentInChildren<Collider>() == null) AddCollider(go);
-            TMP_Text text = go.GetComponentInChildren<TMP_Text>();
-            text.text = PlaqueList.Text(list[i], Hex);
+            go.GetComponentInChildren<TMP_Text>().text = PlaqueList.Text(list[i]);
+            Stamps(go, list[i].Hikers, rot, paper);
             _shown.Add((go, list[i]));
         }
-        Plugin.Logger.LogInfo($"Diary: {list.Count} save plaques ({hex.Length} colors): {string.Join(", ", list.ConvertAll(p => $"'{p.Title}'{(p.Code != null ? " live" : "")}{(p.Current ? " here" : "")} {p.LastPlayed:yyyy-MM-dd} {p.Hikers.Count} hikers [{string.Join(" ", p.Hikers.Select(h => string.Join("/", h)))}]"))}.");
+        string Describe(SavePlaque p) =>
+            $"'{p.Title}'{(p.Code != null ? " live" : "")}{(p.Ended ? " ended" : "")}{(p.Current ? " here" : "")}{(p.CanSwitch ? "" : " no-switch")} " +
+            $"{p.LastPlayed:yyyy-MM-dd} [{string.Join(" ", p.Hikers.Select(x => string.Join("/", x)))}]";
+        Plugin.Logger.LogInfo($"Diary: {list.Count} save plaques ({w:F2} m x {h:F2} m, paper {(paper.Card != null ? paper.Colors.Length + " colors" : "not found")}): {string.Join(", ", list.ConvertAll(Describe))}.");
+    }
+
+    // The width of the board: the middle size of its mesh box (the smallest is the thickness, the largest the height).
+    private static float Width(MeshRenderer board)
+    {
+        Mesh mesh = board?.GetComponent<MeshFilter>()?.sharedMesh;
+        if (mesh == null) return 0.55f;
+        Vector3 s = Vector3.Scale(mesh.bounds.size, board.transform.lossyScale);
+        float[] d = { Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z) };
+        System.Array.Sort(d);
+        return d[1];
+    }
+
+    // The paper circles of the moderation menu of the game (ModerationPlayerCard head, torso, legs), and its colors.
+    private static (ModerationPlayerCard Card, Color[] Colors) Paper()
+    {
+        ModerationPlayerCard card = null;
+        foreach (var c in Resources.FindObjectsOfTypeAll<ModerationPlayerCard>())
+            if (c.head != null && c.head.sprite != null) { card = c; break; }
+        // The look set of the players (PlayerCharacter.looks.lookSet). PlayerLookSet.GetColor gives the color of an index: the
+        // struct array PlayerLookSet.colors reads as zeros through the interop (measured 2026-11-29).
+        PlayerLookSet set = null;
+        foreach (var pc in Object.FindObjectsOfType<PlayerCharacter>()) if (pc.looks?.lookSet != null) { set = pc.looks.lookSet; break; }
+        if (card == null || set == null) return (null, System.Array.Empty<Color>());
+        int n = set.colors?.Length ?? 0;
+        var colors = new Color[n];
+        for (int i = 0; i < n; i++) colors[i] = card.ToMenuColor(new PlayerLookSet.LookColor { color = set.GetColor(i) });
+        Plugin.Logger.LogInfo($"Diary: paper look set '{set.name}', {n} colors, color 5 {set.GetColor(System.Math.Min(5, n - 1))} menu {(n > 5 ? colors[5] : Color.clear)}, card head {card.head.rectTransform.rect.size} torso {card.torso.rectTransform.rect.size} legs {card.legs.rectTransform.rect.size}.");
+        return (card, colors);
+    }
+
+    // One column of 3 paper circles (head, torso, legs, from the top) for each hiker, in the bottom right corner of the
+    // plaque. The first hiker is at the right. A world space canvas on the front of the board holds them.
+    private static void Stamps(GameObject plaque, IReadOnlyList<int[]> hikers, Quaternion rot, (ModerationPlayerCard Card, Color[] Colors) paper)
+    {
+        if (hikers.Count == 0 || paper.Card == null) return;
+        MeshRenderer board = plaque.transform.Find("board")?.GetComponent<MeshRenderer>();
+        if (board == null) return;
+        Bounds b = board.bounds;
+        Vector3 corner = b.center + Right * (Width(board) / 2f - Inset) - Vector3.up * (b.size.y / 2f - Inset);
+        // The front of the board: the first hit from 0.5 m in front of the wall.
+        corner = Physics.Raycast(corner + HintSigns.WallNormal * 0.5f, -HintSigns.WallNormal, out RaycastHit hit, 1f, ~0, QueryTriggerInteraction.Ignore)
+            ? hit.point + HintSigns.WallNormal * 0.002f : corner + HintSigns.WallNormal * 0.02f;
+        var canvasGo = new GameObject("HikersDiary stamps");
+        canvasGo.transform.SetPositionAndRotation(corner, rot);
+        canvasGo.transform.localScale = Vector3.one * 0.001f; // 1 unit = 1 mm
+        canvasGo.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        canvasGo.GetComponent<RectTransform>().sizeDelta = Vector2.zero;
+        canvasGo.transform.SetParent(plaque.transform, true);
+        Image[] parts = { paper.Card.head, paper.Card.torso, paper.Card.legs };
+        var (size, rise) = Layout(parts);
+        for (int k = 0; k < hikers.Count; k++)
+            for (int j = 0; j < 3; j++)
+            {
+                var go = new GameObject($"stamp {k} {j}");
+                go.transform.SetParent(canvasGo.transform, false);
+                Image img = go.AddComponent<Image>();
+                img.sprite = parts[j].sprite;
+                int c = hikers[k][j];
+                img.color = c >= 0 && c < paper.Colors.Length ? paper.Colors[c] : Color.gray;
+                RectTransform rt = go.GetComponent<RectTransform>();
+                rt.sizeDelta = Vector2.one * size[j];
+                // The legs touch the bottom edge, the head is at the top, as in the moderation menu.
+                rt.anchoredPosition = new Vector2(-(Stamp / 2f) - k * (Stamp + 8f), size[2] / 2f + rise[j]);
+            }
+    }
+
+    // The diameter of each circle (head, torso, legs) and the height of its center above the center of the legs, in mm.
+    // The sizes come from the moderation card (measured: head 2.1, torso 1.6, legs 2.1). The card positions are in a
+    // different space, thus the distances between the centers come from the operator's screenshot of the menu (torso
+    // 0.88 and head 1.79 of a head diameter above the legs).
+    private static (float[] Size, float[] Rise) Layout(Image[] parts)
+    {
+        float head = parts[0].rectTransform.rect.height;
+        float Part(int j) => head > 0f ? Stamp * parts[j].rectTransform.rect.height / head : (j == 1 ? 0.76f * Stamp : Stamp);
+        return (new[] { Part(0), Part(1), Part(2) }, new[] { 1.79f * Stamp, 0.88f * Stamp, 0f });
     }
 
     // The ray of the look must hit the plaque. The board mesh of the copy gets a box if the template has no collider.
@@ -110,6 +213,8 @@ internal static class SavePlaques
     private static void Clear()
     {
         foreach (var (go, _) in _shown) if (go != null) Object.Destroy(go);
+        if (_explainer != null) Object.Destroy(_explainer);
+        _explainer = null;
         _shown.Clear();
         _key = "";
     }
@@ -141,17 +246,6 @@ internal static class SavePlaques
         }
         catch (System.Exception e) { Plugin.Logger.LogWarning($"Diary: no hikers for the save {uid}: {e.Message}"); }
         return _hikers[uid] = list;
-    }
-
-    // The colors of the hikers (PlayerLookSet.colors), as RGB hex by color index.
-    private static string[] Palette()
-    {
-        var sets = Resources.FindObjectsOfTypeAll<PlayerLookSet>();
-        if (sets.Length == 0) return System.Array.Empty<string>();
-        var colors = sets[0].colors;
-        var hex = new string[colors.Length];
-        for (int i = 0; i < colors.Length; i++) hex[i] = ColorUtility.ToHtmlStringRGB(colors[i].color);
-        return hex;
     }
 
     // Test aid (Spike.TestPlaque): 10 s after the gameplay starts, stand 1.5 m in front of the plaque. Sit 4 s later.

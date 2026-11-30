@@ -609,10 +609,33 @@ These items are not in the scope: the join at start, the session history walk an
         ticks (639307782460273187 = 2026-11-20).
       - The look ray hit `board` and found the plaque. The player slept after 3 s, and the switch
         loaded the save of the plaque (`SwitchTest`, then `ModTests`).
-      - Open problem: the stamps show as one dark grey bar. The text shader of the plaque does not
-        show the `<mark>` and `<color>` colors. A next step can put small colored quads on the
-        plaque.
-      - Not tested: a client, a join from a live plaque, VR.
+      - Problem (fixed in revision 2): the text stamps showed as one dark grey bar.
+      - Not tested: a client, VR.
+      Revision 2, from the operator review (2026-11-29):
+      - The explainer plaque "THE SESSIONS WALL" is at the place of the old first plaque. The
+        left edge of the first grid plaque is at the right edge of the old second plaque. The
+        margin between the plaques is 0.1 m (the margin between the two hint plaques). The
+        first row is half a plaque lower than the upper hint plaque, and the second row is above
+        it. The plaque is 0.70 m x 1.00 m (the mesh box of the board).
+      - A plaque join does not load the local copy when it fails. It follows the bad password
+        flow: the player goes back to the save that the player left. If the lobby is not there,
+        the player wakes and stands.
+      - A live plaque with no password in the password book shows "Missing password. Use the
+        'goto: Title, password' command." The look does not start a switch.
+      - A friend session keeps its plaque for the full gameplay. When it goes offline, its
+        plaque shows its local copy ("Played ..."), or "SESSION ENDED" with no switch.
+      - "LIVE NOW" is in capitals. A client finds its current session also by the title of the
+        joined lobby (bug: the plaque of the joined session showed "Live now").
+      - The hiker stamps are the paper circles of the moderation menu
+        (`ModerationPlayerCard.head`, `torso`, `legs`: sprite `BigWalkLogo_circle`, sizes 2.1,
+        1.6, 2.1), with `ModerationPlayerCard.ToMenuColor`, in the bottom right corner. The
+        colors come from `PlayerLookSet.GetColor` of `PlayerCharacter.looks.lookSet`. The struct
+        array `PlayerLookSet.colors` reads as zeros through the interop.
+      - Bug fix: after a switch, the pause menu showed no cursor. The switch hid the cursor, and
+        the game only locks and frees it. Now the end of a switch shows the cursor again.
+      Result (2026-11-29, HFENDULEAM, flat screen, host): the layout, the stamps and the texts
+      are correct in the screenshots. A look at the live plaque `aoieu` (with a password in the
+      book) joined the session P5A5FY.
    4. Plan the photo (rule 8) after T5c.
 
 ## Test

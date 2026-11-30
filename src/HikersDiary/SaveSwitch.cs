@@ -52,6 +52,10 @@ internal static class SaveSwitch
     private static float _lookupAt;
     private static int _lookup;
     private static PasswordBook _passwords = new();
+    private static bool _plaqueJoin; // a join from a plaque: a failed join never loads the local copy (T5c)
+
+    /// <summary>True if the password book has a password for the title (a plaque join needs one, T5c).</summary>
+    internal static bool HasPassword(string title) => _passwords.Get(title).Length > 0;
     private static string _passwordPath;
 
     internal static void OpenPasswords(string storeDir)
@@ -102,6 +106,7 @@ internal static class SaveSwitch
             else if (after == SwitchPhase.Idle)
             {
                 SwitchScreen.Hide();
+                Cursor.visible = true; // the fade-out hid it
                 GameStart.HoldSwitchInput(false);
             }
             else if (after == SwitchPhase.Disconnect) Disconnect(local);
@@ -135,6 +140,7 @@ internal static class SaveSwitch
         }
         else if (Resolve(cmd, false, out _, out _) == null) return false;
         _targetUid = null;
+        _plaqueJoin = false;
         _seq ??= new SwitchSequence(GameStart.FadeSeconds);
         _seq.Arm(cmd);
         _join = join;
@@ -151,12 +157,13 @@ internal static class SaveSwitch
     {
         if (!SavePlaques.Enabled || local?.sleeper == null || local.sitter == null) return;
         SavePlaque plaque = local.sitter.isSittingLocal ? SavePlaques.LookedAt(local) : null;
-        if (plaque?.Current == true) plaque = null;
+        if (plaque?.CanSwitch != true) plaque = null;
         SetTimeout(local.sleeper, plaque != null, PlaqueSleepSeconds);
         if (plaque == null || !local.sleeper.combinedIsSleeping) return;
         if (plaque.Code != null)
         {
             if (!Arm(new ChatCommand(ChatCommandKind.Goto, plaque.Code, "", null))) return;
+            _plaqueJoin = true;
         }
         else
         {
@@ -243,20 +250,23 @@ internal static class SaveSwitch
         {
             SwitchTarget join = _join;
             bool typed = cmd.Password.Length > 0;
+            // A typed password or a plaque join: a failed join goes back to the save that the player left (the bad
+            // password flow), never to the local copy.
+            bool strict = typed || _plaqueJoin;
             if (_found == true)
             {
                 string pw = typed ? cmd.Password : _passwords.Get(join.Title);
                 SwitchScreen.SetTarget(TargetTitle()); // the lobby check possibly gave the title
-                host = () => SwitchJoin.Start(join, pw, () => { if (typed || !HostCopy(join.Title)) HostLeftOrLatest(); });
+                host = () => SwitchJoin.Start(join, pw, () => { if (strict || !HostCopy(join.Title)) HostLeftOrLatest(); });
             }
-            else if (!typed && HasCopy(join.Title))
+            else if (!strict && HasCopy(join.Title))
             {
                 Plugin.Logger.LogInfo($"Diary: switch found no lobby {join.Code}. Host the local copy '{join.Title}'.");
                 host = () => { if (!HostCopy(join.Title)) HostLeftOrLatest(); };
             }
             else
             {
-                Plugin.Logger.LogWarning($"Diary: switch found no lobby {join.Code} ({(_found == null ? "no result" : "no lobby")}), and {(typed ? "the command has a password" : "there is no local copy")}. The player wakes.");
+                Plugin.Logger.LogWarning($"Diary: switch found no lobby {join.Code} ({(_found == null ? "no result" : "no lobby")}), and {(typed ? "the command has a password" : _plaqueJoin ? "it is a plaque join" : "there is no local copy")}. The player wakes.");
                 WakeAndStand(local);
                 return;
             }
@@ -294,6 +304,7 @@ internal static class SaveSwitch
     {
         _seq.Cancel();
         SwitchScreen.Hide();
+        Cursor.visible = true;
         GameStart.HoldSwitchInput(false);
         SetTimeout(local.sleeper, false);
         local.sleeper.RecordAction();

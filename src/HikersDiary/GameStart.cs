@@ -337,6 +337,8 @@ internal static class GameStart
         _backdrop = null;
         _seq.End();
         if (_switching) SwitchScreen.Hide();
+        // The switch hid the cursor. The game only locks and frees it, thus a hidden cursor stays hidden in the pause menu.
+        if (_switching) Cursor.visible = true;
         _switching = false;
         _hostTarget = null;
     }
