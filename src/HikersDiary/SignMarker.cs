@@ -43,27 +43,31 @@ internal static class SignMarker
 
     private static void DumpTeaching()
     {
+        // T5a (#9): the pegboards and the peg tiles of the game. Dump the first object of each name, count the others.
+        var seen = new System.Collections.Generic.Dictionary<string, int>();
         foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>(true))
         {
-            if (t.name == "TeachingLighting_rail") Dump(t, 0);
-            if (t.name.StartsWith("Fineprint_"))
-            {
-                var tmp = t.GetComponentInChildren<TMPro.TMP_Text>(true);
-                Plugin.Logger.LogInfo($"SignMarker: {t.name} size {tmp?.fontSize} auto {tmp?.enableAutoSizing} rect {tmp?.rectTransform.sizeDelta} board {t.Find("board")?.GetComponent<MeshRenderer>()?.bounds.size} text '{tmp?.text?.Replace('\n', '/')}'");
-            }
+            string n = t.name.ToLowerInvariant();
+            if (!(n.Contains("pegboard") || n.Contains("pegtile") || n.Contains("pegslot") || n.Contains("peghook"))) continue;
+            string key = System.Text.RegularExpressions.Regex.Replace(t.name, @" \(\d+\)$", "");
+            seen[key] = seen.TryGetValue(key, out int c) ? c + 1 : 1;
+            if (c > 0) continue;
+            Plugin.Logger.LogInfo($"SignMarker: PEG '{Path(t)}' bounds {t.GetComponentInChildren<Renderer>()?.bounds.size}");
+            Dump(t, 0, 3);
         }
+        foreach (var kv in seen) Plugin.Logger.LogInfo($"SignMarker: PEG count '{kv.Key}' = {kv.Value}");
     }
 
-    private static void Dump(Transform t, int depth)
+    private static void Dump(Transform t, int depth, int max = 8)
     {
-        if (depth > 8) return;
+        if (depth > max) return;
         string names = "";
         foreach (var c in t.GetComponents<Component>()) names += c.GetIl2CppType().Name + " ";
         Plugin.Logger.LogInfo($"SignMarker: {new string(' ', depth * 2)}{t.name} at {t.position} rot {t.eulerAngles} forward {t.forward} scale {t.lossyScale} active {t.gameObject.activeInHierarchy} [{names}]");
         Light l = t.GetComponent<Light>();
         if (l != null)
             Plugin.Logger.LogInfo($"SignMarker: {new string(' ', depth * 2)}  light {l.type} on {l.enabled} range {l.range} angle {l.spotAngle} intensity {l.intensity} color {l.color} shadows {l.shadows} mask {l.cullingMask}");
-        for (int i = 0; i < t.childCount; i++) Dump(t.GetChild(i), depth + 1);
+        for (int i = 0; i < t.childCount; i++) Dump(t.GetChild(i), depth + 1, max);
     }
 
     private static string Path(Transform t)

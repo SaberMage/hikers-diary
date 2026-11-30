@@ -505,8 +505,51 @@ These items are not in the scope: the join at start, the session history walk an
    was too low (the measure of the rail above the original flood light found no rail, thus the gap
    was a default of 1.2 m). Now the mod moves the copy up until the top of the hinge mesh touches
    the bottom of the rail tube, then aims the head again. The operator accepted it (2026-11-29).
-5. **T5 — save picker (#9).** Plan it after T4. For the photo, the frame capture is necessary
-   (rule 10).
+5. **T5 — save picker (#9).** The design is revision rule 10. For the photo, the frame capture
+   is necessary (rule 8).
+   These are the game facts. Their source is `ilspycmd` (2026-11-29).
+   - The peg tiles are props with a glyph texture (`PegTileRenderer`, `PegTileDataSet`,
+     `PegTileSetter`). The hooks are `PegTileHook*` objects with a `PegSlot`.
+   Open questions for the spike:
+   - Which game objects are the "pegboard panel" and the "5-slot pegboard"? Where are they, and
+     which components do they have (`NetworkIdentity`, `Prop`, `PropHome`, `PegSlot`)?
+   - Can the host spawn a copy of a peg prop (`NetworkServer.Spawn` with the asset of the game)?
+     Then a client with no mod also sees it and can carry it.
+   - How does a peg slot hold a prop, and how does a prop go back to its home (`PropHome`)?
+   Open questions for the operator (after the spike):
+   - How does a player pick a save with a panel? (For example: peck the panel, or carry it to a
+     place and sleep.)
+   - The photo needs the frame capture (rule 8). Can the first version of the panels have no
+     photo, and the photo come in a later task?
+   Answers of the operator (2026-11-29):
+   - The pick: the player carries a panel, sits and sleeps. Then the save switch of #14 starts,
+     with the save of the panel as the target.
+   - The first version of the panels has no photo. A panel with no photo is also a correct state:
+     a panel of a live session in which the player has no history cannot have a photo.
+   Do these tasks in this order:
+   1. **T5a — spike (flat screen).** The test aid `Spike.SignMarker` logs the objects with
+      `pegboard`, `pegtile`, `pegslot` or `peghook` in the name: the first object of each name
+      with its children (3 levels), and the count of each name.
+      Result (2026-11-29, HFENDULEAM, flat screen):
+      - The 5-slot pegboard is `PegBoard5Slot` (12 in the world, for example
+        `GauntletChamberInvisi/PegBoard5Slot`). It is a static object with no network parts. The
+        root has `PropHomeBlock`. The child `PegBoard` has one mesh for each size
+        (`PegBoard_1slot` to `PegBoard_12slot`); only `PegBoard_5slot` is active. The mesh lies
+        flat (2.08 m x 0.30 m x 1.25 m). `PegSlots/PegSlot0` to `PegSlot4` are 0.45 m apart. Each slot
+        has `PegSlotHome` (`PropHome`) and `PegSwitchTrigger` (`BoxCollider`, `CastableTarget`).
+      - The panel is a peg tile, `PegTileProp*` (approximately 0.6 m x 0.54 m). It is a network
+        prop: `Prop`, `NetworkIdentity`, `Rigidbody`, `PegTileRenderer`, `CollisionSound`,
+        `PlatformingBody`, `HouseNetworkTransform`. The child `Kernal/model` has the mesh.
+      - The world has many peg tile racks (`PegTileRack_*`) and round hooks (`PegTileHook_*`).
+   2. **T5b — spike: spawn a panel.** Open questions:
+      - Is a peg tile a scene object (`sceneId`) or a prefab (`assetId`)? Is its asset in the
+        prefabs of the client (`NetworkClient.prefabs`)? If it is not, a client with no mod cannot
+        spawn a copy, and the panels must have a different design.
+      - Can the host spawn a copy (`NetworkServer.Spawn`)? Can a player carry it? Does a client
+        (KITSUBITO) see it?
+      - Does a copy of `PegBoard5Slot` work on a wall (turned 90 degrees)? Does `PropHome` hold a
+        tile in a slot, and how does a tile go back to its home (`PropHome` methods)?
+   3. Plan the next tasks from the spike results.
 
 ## Test
 
