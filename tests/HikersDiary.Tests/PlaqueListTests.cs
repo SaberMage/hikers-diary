@@ -74,9 +74,9 @@ public class PlaqueListTests
         string t = PlaqueList.Text(p);
         Assert.Contains("<u>Lake</u>", t);
         Assert.Contains("Played 2026-05-01", t);
-        Assert.Contains("Sit, look here", t);
+        Assert.DoesNotContain("Sit, look here", t); // the explainer plaque says it (operator, 2026-11-29)
         Assert.Contains("LIVE NOW", PlaqueList.Text(p with { Code = "AB12CD" }));
         Assert.Contains("You are here", PlaqueList.Text(p with { Current = true }));
-        Assert.Contains("THE SESSIONS WALL", PlaqueList.Explainer);
+        Assert.StartsWith("<b><u>SESSIONS WALL</u></b>", PlaqueList.Explainer);
     }
 }

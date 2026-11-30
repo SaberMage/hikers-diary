@@ -21,7 +21,7 @@ public static class PlaqueList
 {
     /// <summary>The text of the explainer plaque at the left of the grid (the operator wrote it, 2026-11-29).</summary>
     public const string Explainer =
-        "<b><u>THE SESSIONS WALL</u></b>\nEach plaque to the right is one existing game.\n\nTo join one, sit down and look at it for 3 seconds.";
+        "<b><u>SESSIONS WALL</u></b>\nEach plaque to the right is one existing game.\n\nTo join one, sit down and look at it for 3 seconds.";
 
     /// <summary>
     /// The friend sessions first, in the order that the player first saw them (<paramref name="seen"/>), then the
@@ -61,8 +61,7 @@ public static class PlaqueList
         string when = p.Ended ? "SESSION ENDED" : p.Code != null ? "LIVE NOW" : p.LastPlayed is DateTime d ? $"Played {d:yyyy-MM-dd}" : "Not played";
         string act = p.Current ? "<b>You are here</b>" :
             p.Ended ? "" :
-            p.Code != null && !p.HasPassword ? "Missing password. Use the '<b>goto: Title, password</b>' command." :
-            "Sit, look here and stay still to go to this game.";
+            p.Code != null && !p.HasPassword ? "Missing password. Use the '<b>goto: Title, password</b>' command." : "";
         return $"<b><u>{p.Title}</u></b>\n{when}\n\n{act}";
     }
 

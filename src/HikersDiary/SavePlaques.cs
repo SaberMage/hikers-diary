@@ -23,7 +23,7 @@ internal static class SavePlaques
 
     private const int Columns = 6; // ponytail: a fixed grid of 2 x 6, add pages when a player has more saves
     private const float Margin = 0.1f; // the margin between the two hint plaques
-    private const float Explainer = 1.1f; // the explainer plaque is 1.1 m to the right of the hint plaques
+    private const float Explainer = 1.1f; // the first grid of plaques started 1.1 m to the right of the hint plaques
     private const float LookDistance = 4f;
     private const float Stamp = 50f; // the diameter of one paper circle, in mm
     private const float Inset = 0.03f; // the stamps start 3 cm from the right and bottom edges
@@ -85,6 +85,9 @@ internal static class SavePlaques
         string currentTitle = host ? null : EOSPrivateLobbyManager.Instance?.GetJoinedLobbyInfo()?.worldName;
         List<SavePlaque> list = PlaqueList.Build(locals, _seen, live.ConvertAll(f => f.Code), SaveSwitch.HasPassword,
             currentUid, currentCode, currentTitle, 2 * Columns);
+        // The plaque of the current session shows the hikers in it now (a joined session has no Diary file here).
+        IReadOnlyList<int[]> now = LiveHikers();
+        for (int i = 0; i < list.Count; i++) if (list[i].Current) list[i] = list[i] with { Hikers = now };
         string key = string.Join("|", list.ConvertAll(p => $"{p.Title}/{p.Uid}/{p.Code}/{p.LastPlayed}/{p.Hikers.Count}/{p.Current}/{p.HasPassword}/{p.Ended}"));
         if (HintSigns.GotoPlaque == null || (key == _key && _explainer != null)) return;
         Clear();
@@ -104,7 +107,8 @@ internal static class SavePlaques
         float w = Width(tb);
         Vector3 wall = HintSigns.GotoAt + HintSigns.WallNormal * 0.03f;
         Vector3 top = Vector3.up * (h + Margin); // the row of the upper hint plaque
-        _explainer = HintSigns.Copy(template, wall + Right * Explainer + top, rot, "HikersDiary sessions wall plaque");
+        // The explainer plaque: one plaque width to the right of the place of the first plaque of the first grid.
+        _explainer = HintSigns.Copy(template, wall + Right * (Explainer + w) + top, rot, "HikersDiary sessions wall plaque");
         _explainer.GetComponentInChildren<TMP_Text>().text = PlaqueList.Explainer;
         // The first column: its left edge is at the right edge of the second plaque of the first grid (2 x 1.1 m).
         // The first row is half a plaque lower than the upper hint plaque.
@@ -147,6 +151,7 @@ internal static class SavePlaques
         // struct array PlayerLookSet.colors reads as zeros through the interop (measured 2026-11-29).
         PlayerLookSet set = null;
         foreach (var pc in Object.FindObjectsOfType<PlayerCharacter>()) if (pc.looks?.lookSet != null) { set = pc.looks.lookSet; break; }
+        _lookSet = set;
         if (card == null || set == null) return (null, System.Array.Empty<Color>());
         int n = set.colors?.Length ?? 0;
         var colors = new Color[n];
@@ -156,7 +161,8 @@ internal static class SavePlaques
     }
 
     // One column of 3 paper circles (head, torso, legs, from the top) for each hiker, in the bottom right corner of the
-    // plaque. The first hiker is at the right. A world space canvas on the front of the board holds them.
+    // plaque. The first hiker is at the right. The circles are flat discs with a copy of the board material, thus the
+    // world light falls on them as on the board.
     private static void Stamps(GameObject plaque, IReadOnlyList<int[]> hikers, Quaternion rot, (ModerationPlayerCard Card, Color[] Colors) paper)
     {
         if (hikers.Count == 0 || paper.Card == null) return;
@@ -167,39 +173,82 @@ internal static class SavePlaques
         // The front of the board: the first hit from 0.5 m in front of the wall.
         corner = Physics.Raycast(corner + HintSigns.WallNormal * 0.5f, -HintSigns.WallNormal, out RaycastHit hit, 1f, ~0, QueryTriggerInteraction.Ignore)
             ? hit.point + HintSigns.WallNormal * 0.002f : corner + HintSigns.WallNormal * 0.02f;
-        var canvasGo = new GameObject("HikersDiary stamps");
-        canvasGo.transform.SetPositionAndRotation(corner, rot);
-        canvasGo.transform.localScale = Vector3.one * 0.001f; // 1 unit = 1 mm
-        canvasGo.AddComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-        canvasGo.GetComponent<RectTransform>().sizeDelta = Vector2.zero;
-        canvasGo.transform.SetParent(plaque.transform, true);
+        var root = new GameObject("HikersDiary stamps");
+        root.transform.SetPositionAndRotation(corner, rot);
+        root.transform.SetParent(plaque.transform, true);
         Image[] parts = { paper.Card.head, paper.Card.torso, paper.Card.legs };
         var (size, rise) = Layout(parts);
+        float column = size[0] / 1000f; // m
         for (int k = 0; k < hikers.Count; k++)
             for (int j = 0; j < 3; j++)
             {
                 var go = new GameObject($"stamp {k} {j}");
-                go.transform.SetParent(canvasGo.transform, false);
-                Image img = go.AddComponent<Image>();
-                img.sprite = parts[j].sprite;
-                int c = hikers[k][j];
-                img.color = c >= 0 && c < paper.Colors.Length ? paper.Colors[c] : Color.gray;
-                RectTransform rt = go.GetComponent<RectTransform>();
-                rt.sizeDelta = Vector2.one * size[j];
-                // The legs touch the bottom edge, the head is at the top, as in the moderation menu.
-                rt.anchoredPosition = new Vector2(-(Stamp / 2f) - k * (Stamp + 8f), size[2] / 2f + rise[j]);
+                go.transform.SetParent(root.transform, false);
+                // The legs touch the bottom edge, the head is at the top, as in the moderation menu. In the local space
+                // of the plaque rotation, +x is the right of the player, thus the next hiker is at -x.
+                go.transform.localPosition = new Vector3(-(column / 2f + k * (column + 0.008f)), (size[2] / 2f + rise[j]) / 1000f, 0f);
+                go.transform.localScale = Vector3.one * (size[j] / 1000f);
+                go.AddComponent<MeshFilter>().sharedMesh = Disc();
+                var r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = PaperMaterial(hikers[k][j]);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
     }
 
     // The diameter of each circle (head, torso, legs) and the height of its center above the center of the legs, in mm.
-    // The sizes come from the moderation card (measured: head 2.1, torso 1.6, legs 2.1). The card positions are in a
-    // different space, thus the distances between the centers come from the operator's screenshot of the menu (torso
-    // 0.88 and head 1.79 of a head diameter above the legs).
+    // The sizes come from the moderation card (measured: head 2.1, torso 1.6, legs 2.1). In the menu the circles touch
+    // (the operator's screenshot), thus each center is half of its diameter and half of the diameter below it higher.
     private static (float[] Size, float[] Rise) Layout(Image[] parts)
     {
         float head = parts[0].rectTransform.rect.height;
         float Part(int j) => head > 0f ? Stamp * parts[j].rectTransform.rect.height / head : (j == 1 ? 0.76f * Stamp : Stamp);
-        return (new[] { Part(0), Part(1), Part(2) }, new[] { 1.79f * Stamp, 0.88f * Stamp, 0f });
+        float[] size = { Part(0), Part(1), Part(2) };
+        float torso = (size[2] + size[1]) / 2f;
+        return (size, new[] { torso + (size[1] + size[0]) / 2f, torso, 0f });
+    }
+
+    // A disc of diameter 1 in the XY plane. Its front is -z: the side that a player in front of the plaque sees.
+    private static Mesh _disc;
+    private static Mesh Disc()
+    {
+        if (_disc != null) return _disc;
+        const int n = 32;
+        var v = new Vector3[n + 1];
+        var nm = new Vector3[n + 1];
+        var uv = new Vector2[n + 1];
+        var t = new int[n * 3];
+        nm[0] = Vector3.back;
+        uv[0] = new Vector2(0.5f, 0.5f);
+        for (int i = 0; i < n; i++)
+        {
+            float a = 2f * Mathf.PI * i / n;
+            v[i + 1] = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * 0.5f;
+            nm[i + 1] = Vector3.back;
+            uv[i + 1] = new Vector2(0.5f + v[i + 1].x, 0.5f + v[i + 1].y);
+            // Clockwise as seen from -z: the center, then the next angle, then this angle.
+            t[i * 3] = 0;
+            t[i * 3 + 1] = (i + 1) % n + 1;
+            t[i * 3 + 2] = i + 1;
+        }
+        _disc = new Mesh { name = "HikersDiary disc" };
+        _disc.vertices = v;
+        _disc.normals = nm;
+        _disc.uv = uv;
+        _disc.triangles = t;
+        return _disc;
+    }
+
+    // One material for each color: the lit body material of the game for the player color (PlayerLookSet.GetMaterial).
+    // The board shader ('Better Lit/Lit') did not take a color or an albedo texture (measured 2026-11-29).
+    private static readonly Dictionary<int, Material> _paper = new();
+    private static PlayerLookSet _lookSet;
+    private static Material PaperMaterial(int index)
+    {
+        if (_paper.TryGetValue(index, out Material m) && m != null) return m;
+        int n = _lookSet?.colors?.Length ?? 0;
+        m = index >= 0 && index < n ? _lookSet.GetMaterial(_lookSet.GetColor(index)) : null;
+        if (m == null && n > 0) m = _lookSet.GetMaterial(Color.gray);
+        return _paper[index] = m;
     }
 
     // The ray of the look must hit the plaque. The board mesh of the copy gets a box if the template has no collider.
@@ -217,6 +266,20 @@ internal static class SavePlaques
         _explainer = null;
         _shown.Clear();
         _key = "";
+    }
+
+    // The players and the bodies of the current session, with their head, torso and legs colors.
+    private static IReadOnlyList<int[]> LiveHikers()
+    {
+        var list = new List<int[]>();
+        foreach (var pc in Object.FindObjectsOfType<PlayerCharacter>())
+        {
+            PlayerNetworking n = pc.playerNetworking;
+            if (n != null) list.Add(new[] { n.NetworklookIdHead, n.NetworklookIdTorso, n.NetworklookIdLegs });
+        }
+        foreach (var c in Object.FindObjectsOfType<Corpse>())
+            list.Add(new[] { c.NetworkheadColorIndex, c.NetworktorsoColorIndex, c.NetworklegsColorIndex });
+        return list;
     }
 
     // The time of the last play in the save. The value is DateTime ticks (measured 2026-11-29: 639307782460273187 = 2026-11-20).

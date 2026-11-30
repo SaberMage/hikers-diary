@@ -636,6 +636,21 @@ These items are not in the scope: the join at start, the session history walk an
       Result (2026-11-29, HFENDULEAM, flat screen, host): the layout, the stamps and the texts
       are correct in the screenshots. A look at the live plaque `aoieu` (with a password in the
       book) joined the session P5A5FY.
+      Revision 3, from the operator review (2026-11-29):
+      - The plaque of the current session shows the hikers in the session now
+        (`PlayerNetworking.NetworklookIdHead`, `Torso`, `Legs` and the corpses). A joined session
+        has no Diary file on this computer, thus its plaque had no stamps.
+      - The circles touch, as in the menu: each center is half of its diameter and half of the
+        diameter below it higher.
+      - The circles are discs with the lit body material of the game
+        (`PlayerLookSet.GetMaterial`), thus the world light falls on them. The board shader
+        ('Better Lit/Lit') did not take a color or an albedo texture.
+      - The explainer plaque is one plaque width more to the right. Its title is "SESSIONS WALL".
+        The session plaques do not show "Sit, look here and stay still to go to this game."
+      Result (2026-11-29, HFENDULEAM flat screen, KITSUBITO host of `aoieu`): a plaque look joined
+      `aoieu`. As a client, its plaque showed "You are here" and the two hikers. When the game
+      on KITSUBITO stopped, the plaque showed "SESSION ENDED" 2 s later. The discs show the
+      colors with the world light.
    4. Plan the photo (rule 8) after T5c.
 
 ## Test
