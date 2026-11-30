@@ -677,6 +677,7 @@ These items are not in the scope: the join at start, the session history walk an
       the player on the seat in front of the `aoieu` plaque, and no switch started in 20 s. A
       stand, a sit and a look at a plaque still started a switch. The screenshots show the two
       line fades.
+      The operator accepted the game wall (2026-11-29, revision 6).
    4. Plan the photo (rule 8) after T5c.
 
 ## Test
