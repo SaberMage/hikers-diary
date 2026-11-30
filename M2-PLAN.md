@@ -437,7 +437,8 @@ These items are not in the scope: the join at start, the session history walk an
       - The menu open and close sounds of the game are silent during a switch and at continue.
         (`Continue` closed the world menu after the end of the game start, thus the close sound
         played.) The mouse cursor does not show during a switch.
-      - Not tested by the agent: the sounds. The operator must listen to the next switch.
+      - The operator listened to the sounds and accepted #14 on a flat screen (2026-11-29). #14 is
+        done.
 
    Test: the agent does each test with `$TEMP/gears/run-game.sh` and examines the logs. Then
    the operator does the acceptance test of #14 on a flat screen.
