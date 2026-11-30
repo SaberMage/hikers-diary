@@ -48,6 +48,7 @@ public sealed class DiaryHost : MonoBehaviour
         GameStart.Step();
         SaveSwitch.Step();
         HintSigns.Step();
+        SavePlaques.Step();
         SignMarker.Step();
         if (!NetworkServer.active)
         {

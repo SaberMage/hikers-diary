@@ -99,3 +99,8 @@ required_stages = ["doc", "impl", "unit"]
 id = "REQ-HINT-SIGNS"
 title = "Two plaques in the part of the start area that a new player can walk to show the hints for the new: and goto: commands. The goto: plaque shows the title and the session ID of the current session. Only the players with the mod see the plaques (#15)"
 required_stages = ["doc", "impl", "unit"]
+
+[[requirements]]
+id = "REQ-SAVE-PLAQUES"
+title = "A grid of plaques in the start area has one plaque for each local save and each live friend session. Each plaque shows the title, the date of the last play, and the color stamps of the hikers. A player sits, looks at the front of a near plaque with no object between, and sleeps. Then that session loads (#9)"
+required_stages = ["doc", "impl", "unit"]

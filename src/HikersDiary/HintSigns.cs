@@ -19,16 +19,17 @@ internal static class HintSigns
     internal static bool LookAtSigns; // test aid: 10 s after the gameplay starts, stand in front of the plaques
 
     // The operator marked these points on 2026-11-29 (test aid Spike.SignMarker).
-    private static readonly Vector3 GotoAt = new(-213.97f, 33.57f, -525.11f); // the center of the goto: plaque, on the wall
-    private static readonly Vector3 WallNormal = new(-0.75f, 0f, 0.66f);
+    internal static readonly Vector3 GotoAt = new(-213.97f, 33.57f, -525.11f); // the center of the goto: plaque, on the wall
+    internal static readonly Vector3 WallNormal = new(-0.75f, 0f, 0.66f);
     private static readonly Vector3 LampAt = new(-221.88f, 43.54f, -526.74f); // under the red rail (second mark)
     // The flood light points at the plaques and at the place of the pegboards (1 m to the right of the plaques).
     private static readonly Vector3 LightTarget = new(-214.63f, 33.4f, -525.86f);
-    private const string Template = "Fineprint_Objects"; // 0.55 m x 1 m
+    internal const string Template = "Fineprint_Objects"; // 0.55 m x 1 m
     private const string LampRail = "TeachingLighting_rail";
     private const string LampName = "Light_DownLight"; // a flood light on the rail: Lamp_Spotlight (hinge, head, light)
 
     private static GameObject _new, _goto, _lamp;
+    internal static GameObject GotoPlaque => _goto;
     private static TMP_Text _gotoText;
     private static string _shown;
     private static float _next;
@@ -110,9 +111,9 @@ internal static class HintSigns
         return y != 0f;
     }
 
-    private static float Height(Transform plaque) => plaque.Find("board")?.GetComponent<MeshRenderer>()?.bounds.size.y ?? 0.5f;
+    internal static float Height(Transform plaque) => plaque.Find("board")?.GetComponent<MeshRenderer>()?.bounds.size.y ?? 0.5f;
 
-    private static GameObject Copy(Transform template, Vector3 at, Quaternion rot, string name)
+    internal static GameObject Copy(Transform template, Vector3 at, Quaternion rot, string name)
     {
         GameObject go = Object.Instantiate(template.gameObject, at, rot, template.parent);
         go.name = name;

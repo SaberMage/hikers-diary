@@ -575,7 +575,45 @@ These items are not in the scope: the join at start, the session history walk an
         can carry them. The pegboard is a static copy with no homes, or no pegboard.
       - B. All players must have the mod. Then each client can register a tile prefab and the new
         tickets.
-   3. Plan the next tasks from the spike results.
+      The operator rejected A (the tiles are parts of the puzzles of the game) and put the peg
+      tiles and the pegboards on the shelf for an indefinite time (2026-11-29).
+   3. **T5c — save plaques (`REQ-SAVE-PLAQUES`).** The design of the operator (2026-11-29):
+      <!-- [doc->REQ-SAVE-PLAQUES] -->
+      - The mod makes a grid of plaques. There is one plaque for each local save and for each
+        live friend session. Each plaque shows the data that the panels were to show: the title,
+        the date of the last play, and the color stamps of the hikers. A plaque has no photo.
+      - A player sits, looks at the front of a plaque, and sleeps. Then that session loads (the
+        switch of #14). The plaque must be near (a distance limit), and no object can be between
+        the eye and the plaque.
+      Decisions of the agent (the operator can change them):
+      - The plaques are copies of the `goto:` hint plaque. They are local objects, as the hint
+        plaques are. The grid starts to the right of the hint plaques, at the place that the flood
+        light lights. It has 2 rows, at the heights of the two hint plaques. The top row fills
+        first. The columns go to the right, 1.1 m apart. A maximum of 6 columns (12 plaques).
+      - The order: the live friend sessions, then the local saves from the newest to the oldest.
+        A friend session and a local save with the same title get one plaque: the live plaque. Its
+        switch joins the session, and if the join fails, the local copy loads (the `goto:` rule).
+      - The plaque of the current session shows "You are here". It does not start a switch.
+      - The look: a ray from the camera of the local player, a maximum of 4 m. The first object
+        that the ray hits must be the plaque, and the ray must hit the front of the plaque.
+      - While the player sits and looks at a plaque, the sleep timeout is 3 s. The switch starts at
+        the start of the sleep, if the player looks at a plaque at that time.
+      - The color stamps: one stamp for each hiker of the save (the players and the bodies in the
+        Diary file). Each stamp has the head, torso and legs colors from `PlayerLookSet.colors`.
+        A live friend session has no Diary file on this computer, thus it has no stamps.
+      - The test aid `Spike.TestPlaque` (index of a plaque) puts the player 1.5 m in front of the
+        plaque, turns the head to it (`head.headState`: x = yaw, y = pitch), and sits 4 s later.
+      Result (2026-11-29, HFENDULEAM, flat screen, host):
+      - 6 plaques: 1 live friend session and 5 local saves, in the correct order. The plaque of
+        the current save shows "You are here". `SaveData.lastPlayedTimeAsLong` is `DateTime`
+        ticks (639307782460273187 = 2026-11-20).
+      - The look ray hit `board` and found the plaque. The player slept after 3 s, and the switch
+        loaded the save of the plaque (`SwitchTest`, then `ModTests`).
+      - Open problem: the stamps show as one dark grey bar. The text shader of the plaque does not
+        show the `<mark>` and `<color>` colors. A next step can put small colored quads on the
+        plaque.
+      - Not tested: a client, a join from a live plaque, VR.
+   4. Plan the photo (rule 8) after T5c.
 
 ## Test
 

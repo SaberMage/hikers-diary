@@ -22,6 +22,9 @@ internal static class SaveSwitch
     internal static bool FadingOut => _seq?.Phase is SwitchPhase.FadeOut or SwitchPhase.Disconnect;
     // The sleep timeout while the player sits with a command: the drowsy view starts at once (T3e).
     private const float SleepSeconds = 0.1f;
+    // The sleep timeout while the player sits and looks at a save plaque (#9, T5c).
+    private const float PlaqueSleepSeconds = 3f;
+    private static string _targetUid; // the save of a plaque switch: the target is the uid, not the title
     internal static string TestCommand = "";
 
     private static SwitchSequence _seq;
@@ -76,8 +79,8 @@ internal static class SaveSwitch
         if (!SwitchScreen.HasMusic && !NetworkClient.active) SwitchScreen.KeepMusic(Object.FindObjectOfType<MenuMusicPlayer>());
         _seq ??= new SwitchSequence(GameStart.FadeSeconds);
         TestStep();
-        if (_seq.Phase == SwitchPhase.Idle) return;
         PlayerCharacter local = DiaryHost.LocalPlayer();
+        if (_seq.Phase == SwitchPhase.Idle) { PlaqueStep(local); return; }
         if (local == null || local.sleeper == null || local.sitter == null) return;
 
         float now = Time.time;
@@ -131,6 +134,7 @@ internal static class SaveSwitch
             if (t.Kind == TargetKind.Join) join = t;
         }
         else if (Resolve(cmd, false, out _, out _) == null) return false;
+        _targetUid = null;
         _seq ??= new SwitchSequence(GameStart.FadeSeconds);
         _seq.Arm(cmd);
         _join = join;
@@ -140,13 +144,37 @@ internal static class SaveSwitch
         return true;
     }
 
+    // A player who sits and looks at a save plaque gets a short sleep timeout. At the start of the sleep, the switch
+    // to the session of the plaque starts.
+    // [impl->REQ-SAVE-PLAQUES]
+    private static void PlaqueStep(PlayerCharacter local)
+    {
+        if (!SavePlaques.Enabled || local?.sleeper == null || local.sitter == null) return;
+        SavePlaque plaque = local.sitter.isSittingLocal ? SavePlaques.LookedAt(local) : null;
+        if (plaque?.Current == true) plaque = null;
+        SetTimeout(local.sleeper, plaque != null, PlaqueSleepSeconds);
+        if (plaque == null || !local.sleeper.combinedIsSleeping) return;
+        if (plaque.Code != null)
+        {
+            if (!Arm(new ChatCommand(ChatCommandKind.Goto, plaque.Code, "", null))) return;
+        }
+        else
+        {
+            _seq.Arm(new ChatCommand(ChatCommandKind.Goto, plaque.Title, "", null));
+            _join = null;
+            _lookup++;
+            _targetUid = plaque.Uid;
+        }
+        Plugin.Logger.LogInfo($"Diary: switch from the save plaque '{plaque.Title}' ({plaque.Code ?? plaque.Uid}).");
+    }
+
     // While the player sits with a command, the game uses the short sleep timeout. Then the initial value again.
-    private static void SetTimeout(PlayerSleeper s, bool shortTimeout)
+    private static void SetTimeout(PlayerSleeper s, bool shortTimeout, float seconds = SleepSeconds)
     {
         if (shortTimeout)
         {
             if (_initialTimeout < 0f) _initialTimeout = s.timeTilSleep;
-            s.timeTilSleep = SleepSeconds;
+            s.timeTilSleep = seconds;
         }
         else if (_initialTimeout >= 0f)
         {
@@ -311,6 +339,18 @@ internal static class SaveSwitch
     {
         players = 2;
         var saves = SaveManager.GetAllSaveDatasInFolder();
+        // [impl->REQ-SAVE-PLAQUES] A plaque switch goes to the save with the uid of the plaque.
+        if (_targetUid != null)
+        {
+            why = $"no local save has the uid {_targetUid}";
+            for (int i = 0; saves != null && i < saves.Count; i++)
+                if (saves[i].filenameUid == _targetUid)
+                {
+                    players = DiaryHost.SavedPlayers(_targetUid);
+                    return saves[i];
+                }
+            return null;
+        }
         List<string> titles = SaveSwitch.Titles(saves);
         int index = ChatCommand.MatchIndex(cmd.Target, titles);
         why = index == -2 ? $"two or more saves have the title '{cmd.Target}'" : $"no local save has the title '{cmd.Target}'";

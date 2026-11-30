@@ -82,6 +82,12 @@ The game starts directly in the last save, and players change saves from text ch
       A player pecks the tag, and the panel moves back to its peg.
     - The frame capture of the slideshow ring (rule 8) is necessary for the photo. Build the
       frame capture before revision (c).
+    - Change, 2026-11-29: the operator put the pegboards and the panels on the shelf. A copy of
+      a network prop cannot be spawned, and the peg tiles are parts of the puzzles (M2-PLAN T5b).
+      Now a grid of local plaques shows one plaque for each local save and each live friend
+      session: the title, the date of the last play, and the color stamps of the hikers. A
+      player sits, looks at the front of a near plaque with no object between, and sleeps. Then
+      that session loads (M2-PLAN T5c).
 11. Revision (a) addition, 2026-11-27: when a session starts, the host moves each object that a
     player cannot reach in deep water to the nearest shore.
 12. Revision (b) addition, 2026-11-28: the game start.

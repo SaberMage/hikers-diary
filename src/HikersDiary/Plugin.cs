@@ -67,6 +67,10 @@ public sealed class Plugin : BasePlugin
             "Test aid for T3c (#14): 10 s after the gameplay starts, send this text through the chat and sit. More commands: \" | \" between them, one after each gameplay start. Empty = off.").Value.Trim();
         HintSigns.Enabled = SaveSwitch.Enabled && Config.Bind("Switch", "HintSigns", true,
             "Host only: write the hints for the new: and goto: commands on the empty signs of the notice board in the start area (#15).").Value;
+        SavePlaques.Enabled = SaveSwitch.Enabled && Config.Bind("Switch", "SavePlaques", true,
+            "Show one plaque for each local save and each live friend session to the right of the hint plaques. Sit, look at a plaque and sleep to go to its game (#9).").Value;
+        SavePlaques.TestPlaque = Config.Bind("Spike", "TestPlaque", -1,
+            "Test aid for T5c (#9): 10 s after the gameplay starts, sit in front of the save plaque with this index. -1 = off.").Value;
         HintSigns.LookAtSigns = Config.Bind("Spike", "LookAtSigns", false,
             "Test aid for T4 (#15): 10 s after the gameplay starts, stand in front of the notice board in the start area.").Value;
         SignMarker.Enabled = Config.Bind("Spike", "SignMarker", false,
