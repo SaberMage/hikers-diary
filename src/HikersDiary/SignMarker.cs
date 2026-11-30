@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Mirror;
 using UnityEngine;
 
 namespace HikersDiary;
@@ -43,19 +44,47 @@ internal static class SignMarker
 
     private static void DumpTeaching()
     {
-        // T5a (#9): the pegboards and the peg tiles of the game. Dump the first object of each name, count the others.
-        var seen = new System.Collections.Generic.Dictionary<string, int>();
-        foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>(true))
+        // T5b (#9): is a peg tile a scene object or a prefab, and how do the pegboard homes get their tickets.
+        static string Ref(SeaShell.ShellReference r) => $"(netId {r.netId} ticket {r.ticket} index {r.index})";
+        Prop tile = null;
+        int tiles = 0, sceneTiles = 0;
+        foreach (Prop p in UnityEngine.Object.FindObjectsOfType<Prop>(true))
         {
-            string n = t.name.ToLowerInvariant();
-            if (!(n.Contains("pegboard") || n.Contains("pegtile") || n.Contains("pegslot") || n.Contains("peghook"))) continue;
-            string key = System.Text.RegularExpressions.Regex.Replace(t.name, @" \(\d+\)$", "");
-            seen[key] = seen.TryGetValue(key, out int c) ? c + 1 : 1;
-            if (c > 0) continue;
-            Plugin.Logger.LogInfo($"SignMarker: PEG '{Path(t)}' bounds {t.GetComponentInChildren<Renderer>()?.bounds.size}");
-            Dump(t, 0, 3);
+            if (p.GetComponent<PegTileRenderer>() == null) continue;
+            tiles++;
+            NetworkIdentity id = p.networkIdentity;
+            if (id != null && id.sceneId != 0) sceneTiles++;
+            if (tile != null) continue;
+            tile = p;
+            Plugin.Logger.LogInfo($"SignMarker: TILE '{Path(p.transform)}' sceneId {id?.sceneId} assetId {id?.assetId} netId {id?.netId} startHome '{(p.startHome != null ? Path(p.startHome.transform) : "none")}' home {Ref(p.propHomeShellReference)} saveType {p.propSaveType} saveName {p.saveablePropName}");
         }
-        foreach (var kv in seen) Plugin.Logger.LogInfo($"SignMarker: PEG count '{kv.Key}' = {kv.Value}");
+        Plugin.Logger.LogInfo($"SignMarker: TILE count {tiles}, with sceneId {sceneTiles}.");
+
+        int prefabs = 0;
+        GameObject tilePrefab = null;
+        foreach (var kv in NetworkClient.prefabs)
+        {
+            prefabs++;
+            GameObject go = kv.Value;
+            bool isTile = go.GetComponentInChildren<PegTileRenderer>(true) != null;
+            bool isProp = go.GetComponent<Prop>() != null;
+            if (isTile && tilePrefab == null) tilePrefab = go;
+            if (isTile || isProp || go.name.ToLowerInvariant().Contains("peg"))
+                Plugin.Logger.LogInfo($"SignMarker: PREFAB {kv.Key:X} '{go.name}' prop {isProp} tile {isTile} shell {go.GetComponentInChildren<SeaShell>(true) != null}");
+        }
+        Plugin.Logger.LogInfo($"SignMarker: PREFAB count {prefabs}.");
+
+        PropHomeBlock board = null;
+        foreach (PropHomeBlock b in UnityEngine.Object.FindObjectsOfType<PropHomeBlock>(true))
+            if (b.name.StartsWith("PegBoard5Slot")) { board = b; break; }
+        if (board != null)
+        {
+            SeaShell shell = board.GetComponentInParent<SeaShell>(true);
+            Plugin.Logger.LogInfo($"SignMarker: BOARD '{Path(board.transform)}' shell '{(shell != null ? Path(shell.transform) : "none")}' netId {shell?.networkIdentity?.netId} sceneId {shell?.networkIdentity?.sceneId} homes in shell {shell?.propHomes?.Count}");
+            foreach (PropHome h in board.homes)
+                Plugin.Logger.LogInfo($"SignMarker: BOARD home '{h.name}' ticket {h.ticket} ref {Ref(h.shellReference)} pinned '{h.pinnedProp?.name}' group {h.pinGroup}");
+        }
+        // T5b also tried to spawn a tile copy and a pegboard copy; M2-PLAN T5b records the result.
     }
 
     private static void Dump(Transform t, int depth, int max = 8)

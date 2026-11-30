@@ -549,6 +549,32 @@ These items are not in the scope: the join at start, the session history walk an
         (KITSUBITO) see it?
       - Does a copy of `PegBoard5Slot` work on a wall (turned 90 degrees)? Does `PropHome` hold a
         tile in a slot, and how does a tile go back to its home (`PropHome` methods)?
+      Game facts (`ilspycmd`, 2026-11-29):
+      - A prop keeps its home in the sync variable `Prop.propHomeShellReference`
+        (`SeaShell.ShellReference`: `netId`, `ticket`, `index`). The server sets it with
+        `Prop.ServerSetPinned(PropHome)` and clears it with `Prop.ServerSetUnpinned()`. Each client
+        finds the home from the reference.
+      - `NetworkClient.prefabs` is the list of the prefabs that a client can spawn.
+        `NetworkServer.Spawn` sends the `assetId` of a prefab or the `sceneId` of a scene object.
+      Result (2026-11-29, HFENDULEAM, flat screen, host only):
+      - The peg tiles are scene objects. The world has 264 tiles, and 219 have a `sceneId`. All
+        tiles have the same `assetId` (`C9A8BF06`). Their save type is `Never`.
+      - `NetworkClient.prefabs` has only 2 prefabs (one of them is `Corpse`). The peg tile is not
+        a prefab. Thus a client with no mod cannot spawn a copy of a tile.
+      - The host cannot spawn a copy of a tile. `NetworkServer.Spawn` refused the copy: "has
+        already spawned. Don't call Instantiate for NetworkIdentities that were in the scene".
+      - The homes of `PegBoard5Slot` have no `SeaShell`. Their reference is a fixed ticket
+        (for example `64250`) with `netId 0`. A copy of the pegboard has the same 5 tickets as the
+        original. When the host pinned a tile to the first home of the copy, the tile got the
+        ticket of the original home, and the copy stayed empty. Thus a copy of a pegboard does not
+        work, and a client with no mod cannot find a home with a new ticket.
+      Conclusion: the mod cannot add new panels or new pegboards that a client with no mod can
+      use. These designs stay possible. The operator must select one:
+      - A. Use tiles that are in the world. The host moves free peg tiles (for example from a
+        `PegTileRack_*`) to the place of the panels. The tiles stay network props, thus each player
+        can carry them. The pegboard is a static copy with no homes, or no pegboard.
+      - B. All players must have the mod. Then each client can register a tile prefab and the new
+        tickets.
    3. Plan the next tasks from the spike results.
 
 ## Test
