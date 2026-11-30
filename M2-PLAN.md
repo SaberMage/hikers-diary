@@ -493,6 +493,14 @@ These items are not in the scope: the join at start, the session history walk an
    Result (2026-11-29, HFENDULEAM): the two texts fit. From 12 m, the lamp copy hung higher. The
    operator must examine the cable at the rail.
    The operator accepted #15 on a flat screen (2026-11-29). #15 is done.
+   Change after the acceptance (2026-11-29, operator): a flood light replaces the lamp copy. The
+   operator marked a point on the rail with F8 (-221.88, 43.54, -526.74). The rail flood lights
+   are `Pivot East/Spotlight Pivot*/Light_DownLight`. Each has `Lamp_Spotlight` (a hinge, a head,
+   and a spot light: range 30, angle 60, soft shadows) and a peck switch. The mod copies only
+   `Lamp_Spotlight`, 1.2 m below the rail. It turns the copy to the target, then turns the head
+   down. The target is 1 m to the right of the plaques, at the place of the pegboards. Result
+   (HFENDULEAM): the light points at the target. In daylight, the screenshots do not show the
+   light on the plaques. The operator must examine the light at night.
 5. **T5 — save picker (#9).** Plan it after T4. For the photo, the frame capture is necessary
    (rule 10).
 

@@ -56,10 +56,13 @@ internal static class SignMarker
 
     private static void Dump(Transform t, int depth)
     {
-        if (depth > 4) return;
+        if (depth > 8) return;
         string names = "";
         foreach (var c in t.GetComponents<Component>()) names += c.GetIl2CppType().Name + " ";
-        Plugin.Logger.LogInfo($"SignMarker: {new string(' ', depth * 2)}{t.name} at {t.position} rot {t.eulerAngles} scale {t.lossyScale} active {t.gameObject.activeInHierarchy} [{names}]");
+        Plugin.Logger.LogInfo($"SignMarker: {new string(' ', depth * 2)}{t.name} at {t.position} rot {t.eulerAngles} forward {t.forward} scale {t.lossyScale} active {t.gameObject.activeInHierarchy} [{names}]");
+        Light l = t.GetComponent<Light>();
+        if (l != null)
+            Plugin.Logger.LogInfo($"SignMarker: {new string(' ', depth * 2)}  light {l.type} on {l.enabled} range {l.range} angle {l.spotAngle} intensity {l.intensity} color {l.color} shadows {l.shadows} mask {l.cullingMask}");
         for (int i = 0; i < t.childCount; i++) Dump(t.GetChild(i), depth + 1);
     }
 

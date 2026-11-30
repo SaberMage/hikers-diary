@@ -21,10 +21,12 @@ internal static class HintSigns
     // The operator marked these points on 2026-11-29 (test aid Spike.SignMarker).
     private static readonly Vector3 GotoAt = new(-213.97f, 33.57f, -525.11f); // the center of the goto: plaque, on the wall
     private static readonly Vector3 WallNormal = new(-0.75f, 0f, 0.66f);
-    private static readonly Vector3 LampAt = new(-217.44f, 44.10f, -527.46f); // under the red rail
+    private static readonly Vector3 LampAt = new(-221.88f, 43.54f, -526.74f); // under the red rail (second mark)
+    // The flood light points at the plaques and at the place of the pegboards (1 m to the right of the plaques).
+    private static readonly Vector3 LightTarget = new(-214.63f, 33.4f, -525.86f);
     private const string Template = "Fineprint_Objects"; // 0.55 m x 1 m
     private const string LampRail = "TeachingLighting_rail";
-    private const string LampName = "Light_PendantLamp (1)";
+    private const string LampName = "Light_DownLight"; // a flood light on the rail: Lamp_Spotlight (hinge, head, light)
 
     private static GameObject _new, _goto, _lamp;
     private static TMP_Text _gotoText;
@@ -58,8 +60,8 @@ internal static class HintSigns
         {
             if (t.name == Template) plaque = t;
             else if (t.name == LampRail) rail = t;
-            // The lamp that hangs in the start area. The other copies on the rail are not active.
-            else if (t.name == LampName && t.gameObject.activeInHierarchy && Under(t, LampRail)) lamp = t;
+            // A flood light that hangs from the rail. The copy is only its lamp, not its peck switch.
+            else if (lamp == null && t.name == LampName && t.gameObject.activeInHierarchy && Under(t, LampRail)) lamp = t.Find("Lamp_Spotlight");
         }
         if (plaque == null) return;
         Quaternion rot = Quaternion.LookRotation(-WallNormal);
@@ -72,15 +74,30 @@ internal static class HintSigns
         _new.GetComponentInChildren<TMP_Text>().text = SignHint.New();
         if (lamp != null && _lamp == null)
         {
-            // The cable of the lamp goes up to the rail. The copy keeps the gap between the lamp and the rail. The parent
-            // of the lamp turns, thus the copy is under the rail root.
-            float gap = Up(lamp.position, out float railThere) ? railThere - lamp.position.y : LampAt.y - lamp.position.y;
-            float railHere = Up(new Vector3(LampAt.x, lamp.position.y, LampAt.z), out float r) ? r : LampAt.y;
-            _lamp = Object.Instantiate(lamp.gameObject, new Vector3(LampAt.x, railHere - gap, LampAt.z), lamp.rotation, rail);
-            Plugin.Logger.LogInfo($"Diary: lamp gap {gap:F2} m (original rail {railThere:F2}), rail here {railHere:F2}.");
+            // The copy keeps the gap between the lamp and the rail. The parent of the lamp turns, thus the copy is under
+            // the rail root.
+            float gap = Up(lamp.position, out float railThere) ? railThere - lamp.position.y : 1.2f;
+            float railHere = Up(new Vector3(LampAt.x, LampAt.y - 3f, LampAt.z), out float r) ? r : LampAt.y;
+            Vector3 lampAt = new(LampAt.x, railHere - gap, LampAt.z);
+            _lamp = Object.Instantiate(lamp.gameObject, lampAt, lamp.rotation, rail);
+            Aim(_lamp.transform);
+            Plugin.Logger.LogInfo($"Diary: flood light gap {gap:F2} m (original rail {railThere:F2}), rail here {railHere:F2}.");
             _lamp.name = "HikersDiary lamp";
         }
-        Plugin.Logger.LogInfo($"Diary: hint plaques at {_goto.transform.position} and {_new.transform.position}, lamp {(_lamp == null ? "not found" : _lamp.transform.position.ToString())}.");
+        Plugin.Logger.LogInfo($"Diary: hint plaques at {_goto.transform.position} and {_new.transform.position}, flood light {(_lamp == null ? "not found" : _lamp.transform.position.ToString())}.");
+    }
+
+    // Turn the lamp about the vertical axis to the target, then turn the head (with the light) down to it.
+    private static void Aim(Transform lamp)
+    {
+        Light light = lamp.GetComponentInChildren<Light>();
+        Transform head = lamp.Find("Spotlight_Lamp");
+        if (light == null || head == null) return;
+        Vector3 to = LightTarget - light.transform.position;
+        Vector3 f = light.transform.forward;
+        lamp.rotation = Quaternion.FromToRotation(new Vector3(f.x, 0f, f.z), new Vector3(to.x, 0f, to.z)) * lamp.rotation;
+        head.rotation = Quaternion.FromToRotation(light.transform.forward, to.normalized) * head.rotation;
+        Plugin.Logger.LogInfo($"Diary: flood light at {light.transform.position} points {light.transform.forward} ({light.type}, range {light.range}, angle {light.spotAngle}).");
     }
 
     // The height of the rail above a point (the first hit on the rail mesh, up to 20 m).
