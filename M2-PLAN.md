@@ -483,6 +483,15 @@ These items are not in the scope: the join at start, the session history walk an
    `goto:` plaque showed `test` and the ID `E5S39K`. From 12 m, the lamp copy hung above the
    plaques. The log has no exceptions. The operator must examine the plaques and the lamp and
    do the acceptance test of #15.
+   Third round (2026-11-29, operator):
+   - The lamp copy was too low: its cable did not touch the rail. Now the mod measures the gap from
+     the original lamp up to the rail mesh (`Spawn_LightRig_rail`, 3.21 m) and the rail height at
+     mark 1 (44.10). The copy is the same gap below the rail (40.89).
+   - The operator wrote the text of the two plaques. The `new:` plaque shows
+     `new: 2p: Title, password` (with the colon after `new`, because the parser needs it). A unit test
+     parses the two commands of the plaques. The two plaques are now `Fineprint_Objects` (1 m).
+   Result (2026-11-29, HFENDULEAM): the two texts fit. From 12 m, the lamp copy hung higher. The
+   operator must examine the cable at the rail.
 5. **T5 — save picker (#9).** Plan it after T4. For the photo, the frame capture is necessary
    (rule 10).
 

@@ -22,8 +22,7 @@ internal static class HintSigns
     private static readonly Vector3 GotoAt = new(-213.97f, 33.57f, -525.11f); // the center of the goto: plaque, on the wall
     private static readonly Vector3 WallNormal = new(-0.75f, 0f, 0.66f);
     private static readonly Vector3 LampAt = new(-217.44f, 44.10f, -527.46f); // under the red rail
-    private const string NewTemplate = "Fineprint_Controls"; // 0.55 m x 0.5 m
-    private const string GotoTemplate = "Fineprint_Objects"; // 0.55 m x 1 m
+    private const string Template = "Fineprint_Objects"; // 0.55 m x 1 m
     private const string LampRail = "TeachingLighting_rail";
     private const string LampName = "Light_PendantLamp (1)";
 
@@ -54,31 +53,43 @@ internal static class HintSigns
 
     private static void Build()
     {
-        Transform newT = null, gotoT = null, lamp = null, rail = null;
+        Transform plaque = null, lamp = null, rail = null;
         foreach (var t in Object.FindObjectsOfType<Transform>(true))
         {
-            if (t.name == NewTemplate) newT = t;
-            else if (t.name == GotoTemplate) gotoT = t;
+            if (t.name == Template) plaque = t;
             else if (t.name == LampRail) rail = t;
             // The lamp that hangs in the start area. The other copies on the rail are not active.
             else if (t.name == LampName && t.gameObject.activeInHierarchy && Under(t, LampRail)) lamp = t;
         }
-        if (newT == null || gotoT == null) return;
+        if (plaque == null) return;
         Quaternion rot = Quaternion.LookRotation(-WallNormal);
         Vector3 at = GotoAt + WallNormal * 0.03f;
-        _goto = Copy(gotoT, at, rot, "HikersDiary goto plaque");
+        _goto = Copy(plaque, at, rot, "HikersDiary goto plaque");
         _gotoText = _goto.GetComponentInChildren<TMP_Text>();
         _shown = null;
-        float up = Height(gotoT) / 2f + Height(newT) / 2f + 0.1f;
-        _new = Copy(newT, at + Vector3.up * up, rot, "HikersDiary new plaque");
+        float up = Height(plaque) + 0.1f;
+        _new = Copy(plaque, at + Vector3.up * up, rot, "HikersDiary new plaque");
         _new.GetComponentInChildren<TMP_Text>().text = SignHint.New();
         if (lamp != null && _lamp == null)
         {
-            // The lamp keeps its height (the cable goes up to the rail). Its parent turns, thus the copy is under the rail root.
-            _lamp = Object.Instantiate(lamp.gameObject, new Vector3(LampAt.x, lamp.position.y, LampAt.z), lamp.rotation, rail);
+            // The cable of the lamp goes up to the rail. The copy keeps the gap between the lamp and the rail. The parent
+            // of the lamp turns, thus the copy is under the rail root.
+            float gap = Up(lamp.position, out float railThere) ? railThere - lamp.position.y : LampAt.y - lamp.position.y;
+            float railHere = Up(new Vector3(LampAt.x, lamp.position.y, LampAt.z), out float r) ? r : LampAt.y;
+            _lamp = Object.Instantiate(lamp.gameObject, new Vector3(LampAt.x, railHere - gap, LampAt.z), lamp.rotation, rail);
+            Plugin.Logger.LogInfo($"Diary: lamp gap {gap:F2} m (original rail {railThere:F2}), rail here {railHere:F2}.");
             _lamp.name = "HikersDiary lamp";
         }
         Plugin.Logger.LogInfo($"Diary: hint plaques at {_goto.transform.position} and {_new.transform.position}, lamp {(_lamp == null ? "not found" : _lamp.transform.position.ToString())}.");
+    }
+
+    // The height of the rail above a point (the first hit on the rail mesh, up to 20 m).
+    private static bool Up(Vector3 from, out float y)
+    {
+        y = 0f;
+        foreach (var h in Physics.RaycastAll(from + Vector3.up * 0.5f, Vector3.up, 20f, ~0, QueryTriggerInteraction.Ignore))
+            if (h.collider.name == "Spawn_LightRig_rail" && (y == 0f || h.point.y < y)) y = h.point.y;
+        return y != 0f;
     }
 
     private static float Height(Transform plaque) => plaque.Find("board")?.GetComponent<MeshRenderer>()?.bounds.size.y ?? 0.5f;
