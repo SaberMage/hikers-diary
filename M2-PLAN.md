@@ -492,6 +492,7 @@ These items are not in the scope: the join at start, the session history walk an
      parses the two commands of the plaques. The two plaques are now `Fineprint_Objects` (1 m).
    Result (2026-11-29, HFENDULEAM): the two texts fit. From 12 m, the lamp copy hung higher. The
    operator must examine the cable at the rail.
+   The operator accepted #15 on a flat screen (2026-11-29). #15 is done.
 5. **T5 — save picker (#9).** Plan it after T4. For the photo, the frame capture is necessary
    (rule 10).
 
