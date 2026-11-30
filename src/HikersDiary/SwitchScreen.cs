@@ -133,14 +133,14 @@ internal static class SwitchScreen
     }
 
     // The two lines of a switch (operator, 2026-11-29): the top line fades in after 0.5 s. The bottom line fades in 3 s
-    // after the top line starts, and at that time the top line starts to fade out. Each fade is 2 s.
+    // after the top line starts. The top line starts to fade out 3 s after that. Each fade is 2 s.
     private static string _top = "", _bottom = "";
-    private const float BottomDelaySeconds = 3f;
+    private const float BottomDelaySeconds = 3f, TopHoldSeconds = 3f;
 
     private static void Compose(float now)
     {
         float t = now - _shownAt - TextDelaySeconds;
-        float top = Mathf.Clamp01(t / TextInSeconds) * (1f - Mathf.Clamp01((t - BottomDelaySeconds) / TextInSeconds));
+        float top = Mathf.Clamp01(t / TextInSeconds) * (1f - Mathf.Clamp01((t - BottomDelaySeconds - TopHoldSeconds) / TextInSeconds));
         float bottom = Mathf.Clamp01((t - BottomDelaySeconds) / TextInSeconds);
         _text.text = $"<alpha=#{(int)(top * 255):X2}>{_top}\n<alpha=#{(int)(bottom * 255):X2}>{_bottom}";
     }
